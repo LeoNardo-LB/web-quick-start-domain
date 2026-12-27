@@ -8,7 +8,7 @@
 2. **项目现在是标准 Maven Archetype 工程**：`packaging=maven-archetype`、标准元数据、`archetype-resources`、官方 `archetype:integration-test`。仓库本身不再直接运行示例的 `spring-boot:run`；先 `mvn install`，再按标准命令生成新项目后运行。
 3. **生成与运行已实测**：从本机已安装的 archetype 在完全空目录生成 `com.acme.orders:acme-orders:0.0.1-SNAPSHOT`，JDK 17 下用 Maven 3.9.9 构建通过，JDK 25 下用生成项目自带 wrapper 构建通过；两次都是 85 个测试，并通过 JaCoCo、PITest、外键检查；生成项目 JAR 的 HTTP 冒烟通过。
 4. **“任意 Maven + Java 环境”不能诚实承诺。** 当前支持基线是 **JDK 17–27、Maven 3.9+**。已验证 JDK 17 与 25、Maven 3.9.9；没有验证 JDK 18–24、26–27、Maven 3.6.3 或其它 Maven 版本。低于 JDK 17 或 Maven 3.9 不保证构建。
-5. **治理层仍有一个真实缺口**：本轮没有修改 GitHub 远端。本地规则文件可被有写权限的人删除/改写；要防 AI 或人绕过，必须配置分支保护、必需检查 `verify`、CODEOWNERS。这不是再写一条 ArchUnit 能解决的。
+5. **远端闸门已配置，但不能称为绝对不可绕过**：`main` 已启用 branch protection（required checks `verify (17)`、`verify (25)`，strict；要求 PR；线性历史；禁止强推/删除；required conversation resolution；`enforce_admins=true`），直接 push 会被拒绝。CODEOWNERS 已提交，但由于仓库只有唯一维护者，强制 code owner 审批会锁死自己的 PR，`require_code_owner_reviews` 仍为 false；持有管理员令牌的人也能通过 API 修改保护设置。
 
 ## 1. 旧评审的问题 → 本次处理
 
@@ -16,7 +16,7 @@
 |---|---|---|
 | P0-1 新上下文无通用规则，`order`/`inventory` 硬编码 | 删除所有业务特判；改为 `Role + context` 依赖策略，规则测试源码中不再出现业务名 | 新 `domain.payment` 与 `domain.order` 互相引用会触发角色策略和 context 无环规则 |
 | P0-2 adapter 白名单含 `..domain..`，可绕过 app | 新增纯 JDK 的 `kernel` 模块承载 `DomainException`；adapter 移除 domain 依赖并禁止 import；`app.*` 使用白名单 Spring API | adapter 直连 `Order` 实测失败 |
-| P0-3 远端没有强制 | 仓库内加 CI；仍**未** push，未改 GitHub protection | 仍是外部治理缺口，见 §6 |
+| P0-3 远端没有强制 | 本地 CI 已加；提交 `40f3364` 已 push；main 已配置 branch protection、两个 required checks 和 CODEOWNERS | 自动闸门已生效；CODEOWNERS 强制审批仍受单维护者限制，见 §6 |
 | P1-1 导入下限 30、sentinel 4 个、根包外类不导入 | 从根 POM 读所有模块，直接扫描并 `importPaths` 每个模块 `target/classes`；与文件系统 class 名做精确集合相等；根包外/未声明角色失败 | 合成 `com.other.Outside` 实测失败 |
 | P1-2 事务只拦 domain 类级注解 | 16 条规则中含：全局无类级 `@Transactional`、只在 app/workflow、public、`*AppService` 的 public 实例方法必须有；App 只放行 `transaction.annotation` Spring 包 | 合成公共方法漏注解实测失败 |
 | P1-3 app.checkout 可碰 domain.order；app.inventory 可碰非事件 order 类型；infrastructure 跨上下文无约束 | 普通 `app.<ctx>` 只允许自己的 domain/event；跨上下文编排只能放 `app.workflow`，且其不能 import domain；普通 infra 只能碰自己的上下文；`infrastructure.integration` 才可跨 app，且必须实现 app 端口 | 合成 infra.order → app.inventory、app.order → domain.inventory 均失败 |
@@ -168,15 +168,15 @@
 
 ### 6.2 仍然不能算已解决的问题
 
-1. **远端闸门尚未配置**：本轮检查时 `main` 仍无 branch protection / ruleset，也没有 CODEOWNERS。需要把 CI 的 `verify` 设为 required check，并启用 PR/审阅（本地报告写完后再做远端设置）。
-2. **skip 参数存在**：`-DskipTests`、`-Djacoco.skip`、`-Dpitest.skip` 是 Maven 的合法参数；本地规则不能阻止有权限的人使用，必须在 CI/分支保护层禁止或不授予绕过能力。
-3. **单维护者限制**：如果启用“必须 code owner 审阅”，唯一维护者无法批准自己的 PR；需要第二个维护者或允许管理员绕过，否则会把正常流程锁死。
+1. **CODEOWNERS 审阅尚未强制**：分支保护已要求 PR、CI 和线性历史，`enforce_admins=true`；但 `require_code_owner_reviews=false`，因为唯一维护者无法批准自己的 PR。增加第二维护者后，应把 `required_approving_review_count` 调到 1 并开启 code owner review。
+2. **管理员/仓库所有者仍可改保护设置**：这不是技术规则能防的；需要组织级 owner 分离或更严格的人员权限。当前 GitHub 实测配置：required checks `verify (17)`、`verify (25)`，strict，PR required，required approvals 0，管理员也受保护，强推/删除禁止，linear history 与 conversation resolution 开启。
+3. **skip 参数存在于本地**：`-DskipTests`、`-Djacoco.skip`、`-Dpitest.skip` 是 Maven 的合法参数；本地规则不能阻止使用。现在 `main` 要求 PR 和 `verify (17)/(25)` 成功，能挡住“带 skip 直接合入”的常规路径，但能改 CI/保护设置的人仍可绕过。
 4. **数据库规则边界**：禁止 FK 是在 SQL 测试中加载生产 `schema.sql` 检查，不检查外部数据库/手工变更。
 5. **没有验证所有 JDK/Maven 组合**：未测 JDK 18–24、26–27；未测 Maven 3.6.3 及其它版本。
 6. **没有发布到共享 Maven 仓库**：目前只安装到本机。
-7. **没有覆盖率/变异门槛之外的阈值**（例如分支付费、PIT 定时上限）；当前只落上述行覆盖 + mutation 分数。
+7. **除上述阈值外，没有其他质量阈值**（例如分支付费、PIT 定时上限）；当前只落上述行覆盖 + mutation 分数。
 
-因此，若“上”的标准是**组织内不可绕过的强制约束**，现在还不能上：还差远端治理。若标准是**本机可生成、可构建、本地规则严格且业务无关**，当前实现已达成。
+因此，当前已达成的标准是：**本机可生成、可构建、本地质量门严格且业务无关；远端 main 要求 PR 和两个 CI 矩阵检查，管理员也受保护**。仍不能声称“对持有管理员令牌、可修改仓库设置的 AI 绝对不可绕过”，也不能声称“CODEOWNERS 审批已强制”；这两项需要第二个维护者/组织级人员权限治理。
 
 ## 7. 参考
 

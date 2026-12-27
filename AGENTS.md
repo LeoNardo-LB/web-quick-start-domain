@@ -24,3 +24,9 @@
 ## 验证生成物
 
 `mvn verify` 已覆盖生成与构建；需要本机手工试时，`mvn clean install` 后按根 README 的空目录命令生成，再在生成项目里 `./mvnw clean verify`。**不要**用仓库当前目录生成，否则会覆盖 archetype 源。
+
+## 远端与质量门
+
+- 生成的 85 个测试之外，还有 JaCoCo（kernel 100%、domain/app 90%、infrastructure 85%、adapter 90% 行覆盖）、PITest（domain/app 变异分数与测试覆盖 ≥90%）和 `SchemaForeignKeysTest`（外键数必须为 0）。
+- `main` 受 branch protection：required checks `verify (17)`、`verify (25)`，要求 PR、线性历史、禁止强推/删除/管理员绕过；CODEOWNERS 存在，但单维护者模式下未强制 code owner 审批。
+- 改 CI、POM、ArchitectureTest、archetype 元数据或质量阈值时，要特别保守；任何弱化都必须经用户明确同意。
