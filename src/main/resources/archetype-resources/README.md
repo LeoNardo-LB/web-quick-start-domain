@@ -10,8 +10,8 @@
 要求：**JDK 17–27**、**Maven 3.9+**。仓库自带 `mvnw`（首次会下载 Maven 3.10.2），也可以使用本机 Maven。
 
 ```bash
-./mvnw clean verify     # 编译 + 67 个测试（含 16 条 ArchUnit）+ Maven Enforcer
-./mvnw -DskipTests install
+./mvnw clean verify     # 85 个测试 + 16 条 ArchUnit + Enforcer + JaCoCo + PITest
+./mvnw clean install    # 同样跑完所有闸门后再安装模块
 ./mvnw -pl start spring-boot:run
 ```
 
@@ -86,11 +86,31 @@ flowchart TB
 | 模块图与 context 图无循环 | `modulesHaveNoCycles`、`contextGraphsHaveNoCycles` |
 | 禁用 Lombok | 根 POM Enforcer |
 | JDK 17–27、Maven 3.9+ | 根 POM Enforcer |
+| 行覆盖：kernel ≥100%、domain/app ≥90%、infrastructure ≥85%、adapter ≥90% | 各模块 POM 的 `jacoco-maven-plugin` `check`（`verify` 阶段） |
+| domain/app 的变异分数 ≥90%，被变异类的行覆盖 ≥90% | 两个模块 POM 的 `pitest-maven` + `pitest-junit5-plugin`（`verify` 阶段） |
+| 数据库 schema 不允许任何外键（比“禁止跨上下文外键”更严格） | `SchemaForeignKeysTest`：把 `db/schema.sql` 执行进 H2 后查 `INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS`，并用一个故意建 FK 的样例证明检测器有效 |
 | 不允许“空规则通过” | 无 `allowEmptyShould(true)`；每个规则对象都有真实目标，导入断言要求精确覆盖 |
 
 为什么导入采用“扫 `target/classes` 再 `importPaths`”，而不是 `importPackages`：Archetype 的 integration test 会把生成项目放在外层的 `target/test-classes` 下，且模块依赖可能以 JAR 出现在测试类路径；前一种做法不依赖 classpath 解析，也不受这个路径影响。
 
 ArchUnit 读 class 失败默认只有 WARN；`reactorMainClassNames` 与 imported 名称集合做 `containsExactlyInAnyOrderElementsOf`，所以任何漏读都会失败。
+
+## 质量门
+
+`./mvnw clean verify` 会在测试之后运行以下门槛，失败即 BUILD FAILURE：
+
+| 模块 | 行覆盖（JaCoCo） | 变异测试（PITest） |
+|---|---|---|
+| kernel | ≥100% | — |
+| domain | ≥90% | 变异分数 ≥90%，测试覆盖 ≥90% |
+| app | ≥90% | 变异分数 ≥90%，测试覆盖 ≥90% |
+| infrastructure | ≥85% | — |
+| adapter | ≥90% | — |
+| start | 不设门槛（只有启动类与测试） | — |
+
+- 覆盖率报告在 `<module>/target/site/jacoco/`；Mutation 报告在 `<module>/target/pit-reports/`。
+- PITest 只变异 `domain` 与 `app` 两个核心模块的全部类；infrastructure/adapter 以行覆盖 + H2/MockMvc 测试负责，start 是装配与端到端测试层。
+- 以下行为会成功让本地命令跳过门槛，但 CI 必须禁止：`-DskipTests`、`-Dmaven.test.skip`、`-Djacoco.skip`、`-Dpitest.skip`，或直接删改测试/规则/POM。要防这些，必须靠远端 required check + CODEOWNERS + 人工审阅。
 
 ## 三种交互模板
 
@@ -124,13 +144,14 @@ start/                ArchetypeApplication、application.yaml、ArchitectureTest
 
 | 层 | 测试 | 数量 |
 |---|---|---|
-| domain | OrderTest、MoneyTest、StockTest、StockReservationTest | 15 |
-| app | OrderAppServiceTest、InventoryAppServiceTest、CheckoutAppServiceTest | 14 |
-| infrastructure | JdbcOrderRepositoryTest、JdbcInventoryRepositoryTest | 7 |
+| kernel | DomainExceptionTest | 1 |
+| domain | OrderTest、MoneyTest、StockTest、StockReservationTest | 25 |
+| app | OrderAppServiceTest、InventoryAppServiceTest、CheckoutAppServiceTest | 19 |
+| infrastructure | JdbcOrderRepositoryTest、JdbcInventoryRepositoryTest、SchemaForeignKeysTest | 9 |
 | adapter | OrderControllerTest、CheckoutControllerTest | 9 |
 | start | CheckoutFlowTest（6）+ ArchitectureTest（16） | 22 |
 
-合计 **67**。`mvn verify` 之前先 `clean`，避免删除/移动源文件后的历史 class 留在 `target/classes`。
+合计 **85**。`mvn verify` 之前先 `clean`，避免删除/移动源文件后的历史 class 留在 `target/classes`。
 
 ## 加用例 / 加上下文
 
@@ -150,6 +171,8 @@ start/                ArchetypeApplication、application.yaml、ArchitectureTest
 - `JdbcOrderRepository.save` / `JdbcStockRepository.save` / `JdbcStockReservationRepository.save` 先 update 再 insert，不处理并发写冲突。
 - 一个订单只对应一个 SKU 的一张预占；金额由请求传入，不接价格目录；不做超时释放。
 - 没有鉴权、没有分页；这是骨架，不是成品业务系统。
+- 数据库连接上不建外键；关系通过应用层 ID 维护，数据库不替上下文兜底。
+- PITest 不覆盖 `infrastructure` / `adapter` / `start`；这些层只有行覆盖或端到端测试。
 - **规则挡代码，不挡人绕过流程**：删测试、改 `ArchitectureTest`、改模块 POM 仍可能绕过本地检查。要成为强制闸门，必须把 CI 的 verify 设为分支保护的 required check，并对这些文件启用 CODEOWNERS 审阅；本仓库不能替你证明远端设置。
 
 详细规则说明见 [docs/architecture.md](docs/architecture.md)；跨模块交互见 [docs/interaction-patterns.md](docs/interaction-patterns.md)。

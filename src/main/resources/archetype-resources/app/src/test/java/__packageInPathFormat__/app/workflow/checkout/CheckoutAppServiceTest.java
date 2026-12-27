@@ -55,6 +55,33 @@ class CheckoutAppServiceTest {
     }
 
     @Test
+    void cancelCancelsOrderAndReadsReservationSnapshot() {
+        CheckoutView created = service.checkout(new CheckoutCommand("customer-1", "SKU-1", 2,
+                new BigDecimal("100.00"), "CNY"));
+        events.clear();
+
+        CheckoutView cancelled = service.cancel(created.order().id());
+
+        assertThat(cancelled.order().status()).isEqualTo("CANCELLED");
+        assertThat(events).hasSize(1);
+        assertThat(gateway.calls).contains("find:" + created.order().id());
+    }
+
+    @Test
+    void getReadsOrderAndReservationWithoutPublishing() {
+        CheckoutView created = service.checkout(new CheckoutCommand("customer-1", "SKU-1", 2,
+                new BigDecimal("100.00"), "CNY"));
+        events.clear();
+
+        CheckoutView loaded = service.get(created.order().id());
+
+        assertThat(loaded.order().id()).isEqualTo(created.order().id());
+        assertThat(loaded.reservation().status()).isEqualTo("RESERVED");
+        assertThat(events).isEmpty();
+        assertThat(gateway.calls).contains("find:" + created.order().id());
+    }
+
+    @Test
     void availabilityDelegatesToGateway() {
         StockAvailability availability = service.availability("SKU-1", 2);
 

@@ -1,0 +1,11 @@
+# Repository owner reviews every change when code-owner review is enabled in branch protection.
+* @LeoNardo-LB
+
+# Enforcement-critical paths are listed explicitly for clarity (the default rule already covers them).
+/.github/ @LeoNardo-LB
+/pom.xml @LeoNardo-LB
+/src/main/resources/META-INF/maven/archetype-metadata.xml @LeoNardo-LB
+/src/main/resources/archetype-resources/pom.xml @LeoNardo-LB
+/src/main/resources/archetype-resources/*/pom.xml @LeoNardo-LB
+/src/main/resources/archetype-resources/start/src/test/java/** @LeoNardo-LB
+/src/test/resources/projects/** @LeoNardo-LB

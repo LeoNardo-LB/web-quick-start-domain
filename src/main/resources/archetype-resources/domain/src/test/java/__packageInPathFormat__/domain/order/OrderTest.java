@@ -65,4 +65,31 @@ class OrderTest {
         assertThatThrownBy(() -> OrderId.parse("not-a-uuid"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void restoreAndIdentifierRoundTripExposePersistedOrder() {
+        OrderId id = OrderId.newId();
+        Order restored = Order.restore(id, CUSTOMER, TOTAL, OrderStatus.PAID);
+
+        assertThat(restored.id()).isEqualTo(id);
+        assertThat(restored.customerId()).isEqualTo(CUSTOMER);
+        assertThat(restored.total()).isEqualTo(TOTAL);
+        assertThat(restored.status()).isEqualTo(OrderStatus.PAID);
+        assertThat(OrderId.parse(id.toString())).isEqualTo(id);
+        assertThat(id.toString()).isEqualTo(id.value().toString());
+    }
+
+    @Test
+    void customerIdEnforcesTrimAndLengthBoundaries() {
+        String max = "c".repeat(64);
+        assertThat(new CustomerId("  " + max + "  ").value()).isEqualTo(max);
+        assertThatThrownBy(() -> new CustomerId("c".repeat(65))).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> new CustomerId(null)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void placeRequiresCustomerAndTotal() {
+        assertThatThrownBy(() -> Order.place(null, TOTAL)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> Order.place(CUSTOMER, null)).isInstanceOf(NullPointerException.class);
+    }
 }

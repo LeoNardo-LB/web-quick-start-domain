@@ -4,7 +4,7 @@
 
 ## 硬规矩
 
-1. 改模板后运行 `./mvnw clean verify`。它会打包 archetype 并执行标准 integration test：生成一个全新项目，再跑生成项目的 67 个测试。必须绿。
+1. 改模板后运行 `./mvnw clean verify`。它会打包 archetype 并执行标准 integration test：生成一个全新项目，再跑生成项目的 85 个测试（含 JaCoCo、PITest、SQL 外键检查）。必须绿。
 2. 不要通过删除/弱化生成项目的测试、规则或 Enforcer 来让构建变绿；修模板代码。
 3. 规则必须按包角色写，不能写 `order`/`inventory`/`payment` 之类业务名单。新增业务上下文不得要求改架构测试。
 4. 不能机器检查的内容只能写成“建议”，不能写成硬约束。能写成 Enforcer / ArchUnit / 测试的，就写检查。

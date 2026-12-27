@@ -114,9 +114,26 @@ Spring 的代理仍要求外部调用（自调用不会经过代理）；静态�
 - 新增或修改规则时，同时更新本文档的规则表和生成模板中的 `README.md` 约束表。
 - 不能机器检查的内容只能写“建议”，不得写成必须。
 
+## 质量门
+
+| 模块 | JaCoCo 行覆盖最低值 | PITest |
+|---|---|---|
+| kernel | 100% | — |
+| domain | 90% | 变异分数 ≥90%，测试覆盖 ≥90% |
+| app | 90% | 变异分数 ≥90%，测试覆盖 ≥90% |
+| infrastructure | 85% | — |
+| adapter | 90% | — |
+| start | 不设门槛（装配/测试层） | — |
+
+- 覆盖率报告在 `<module>/target/site/jacoco/`，PITest 报告在 `<module>/target/pit-reports/`。
+- PITest 只覆盖 domain/app 两个核心模块；infrastructure/adapter 由行覆盖和 H2/MockMvc 行为测试负责。
+- 数据库：`SchemaForeignKeysTest` 把 `db/schema.sql` 加载到 H2 后查询 `INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS`，要求外键数为 0，并有一个故意建外键的样例证明检测器有效。这是**禁止一切外键**，比只禁止跨上下文外键更严格；上下文关系用应用层 ID 维护。
+- `-DskipTests`、`-Dmaven.test.skip`、`-Djacoco.skip`、`-Dpitest.skip` 等本地跳过参数不能作为提交理由；CI 必须使用不带这些参数的 `clean verify`。
+
 ## 已知边界
 
 - 分支保护、required check、CODEOWNERS 不在仓库文件内；本地 `mvn verify` 只能算开发反馈。远端必须单独设置才能防止直接绕过。
-- 没有覆盖率、变异测试或“数据库外键不能跨上下文”的自动检查；这些没有被当作已强制规则。
+- PITest 没有覆盖 infrastructure/adapter/start；`start` 不设行覆盖门槛。
+- 数据库外键是整体禁止，而不是按上下文识别后只禁跨上下文；如确实需要外键，必须先和用户确认并修改规则/文档。
 - JDK 版本域是 17–27（Spring Boot 4.2 的支持范围），Maven 最低 3.9；更旧环境不支持。
 - 这是一个 DDD-lite 骨架，不是通用 BPM/消息平台；跨进程一致性需要 integration event + outbox，需要另行设计和补规则。

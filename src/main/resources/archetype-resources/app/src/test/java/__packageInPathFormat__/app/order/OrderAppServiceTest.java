@@ -38,6 +38,7 @@ class OrderAppServiceTest {
 
         assertThat(view.status()).isEqualTo("CREATED");
         assertThat(repository.findById(OrderId.parse(view.id()))).isPresent();
+        assertThat(repository.saves).isEqualTo(1);
         assertThat(events).isEmpty();
     }
 
@@ -48,10 +49,12 @@ class OrderAppServiceTest {
         OrderView paid = service.pay(created.id());
 
         assertThat(paid.status()).isEqualTo("PAID");
+        assertThat(repository.saves).isEqualTo(2);
         assertThat(events).hasSize(1);
         assertThat(events.get(0)).isInstanceOf(OrderPaid.class);
         assertThat(((OrderPaid) events.get(0)).orderId()).isEqualTo(created.id());
         assertThatThrownBy(() -> service.pay(created.id())).isInstanceOf(DomainException.class);
+        assertThat(repository.saves).isEqualTo(2);
         assertThat(events).hasSize(1);
     }
 
@@ -62,11 +65,25 @@ class OrderAppServiceTest {
         OrderView cancelled = service.cancel(created.id());
 
         assertThat(cancelled.status()).isEqualTo("CANCELLED");
+        assertThat(repository.saves).isEqualTo(2);
         assertThat(events).hasSize(1);
         assertThat(events.get(0)).isInstanceOf(OrderCancelled.class);
         assertThat(((OrderCancelled) events.get(0)).orderId()).isEqualTo(created.id());
         assertThatThrownBy(() -> service.pay(created.id())).isInstanceOf(DomainException.class);
+        assertThat(repository.saves).isEqualTo(2);
         assertThat(events).hasSize(1);
+    }
+
+    @Test
+    void returnsAnExistingOrderWithoutPublishingAnEvent() {
+        OrderView created = service.create(
+                new CreateOrderCommand("customer-1", new BigDecimal("100.00"), "CNY"));
+        events.clear();
+
+        OrderView loaded = service.get(created.id());
+
+        assertThat(loaded).isEqualTo(created);
+        assertThat(events).isEmpty();
     }
 
     @Test
@@ -84,6 +101,7 @@ class OrderAppServiceTest {
     private static final class InMemoryOrderRepository implements OrderRepository {
 
         private final Map<OrderId, Order> orders = new HashMap<>();
+        private int saves;
 
         @Override
         public Optional<Order> findById(OrderId id) {
@@ -92,6 +110,7 @@ class OrderAppServiceTest {
 
         @Override
         public void save(Order order) {
+            saves++;
             orders.put(order.id(), order);
         }
     }

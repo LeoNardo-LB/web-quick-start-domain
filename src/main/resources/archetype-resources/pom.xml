@@ -31,6 +31,9 @@
         <java.version>17</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <archunit.version>1.5.1</archunit.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <pitest.version>1.31.1</pitest.version>
+        <pitest-junit5.version>1.2.3</pitest-junit5.version>
         <maven-enforcer-plugin.version>3.8.0</maven-enforcer-plugin.version>
     </properties>
 

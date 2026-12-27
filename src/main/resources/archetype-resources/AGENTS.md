@@ -4,7 +4,7 @@
 
 ## 硬规矩
 
-1. 改完运行 `./mvnw clean verify`（Windows：`.\mvnw.cmd clean verify`）。必须绿；失败就改代码，**不要**改测试、删规则、加 `allowEmptyShould(true)` 或跳过 Enforcer。
+1. 改完运行 `./mvnw clean verify`（Windows：`.\mvnw.cmd clean verify`）。必须绿；失败就改代码，**不要**改测试、删规则、加 `allowEmptyShould(true)`、跳过 Enforcer，或用 `-DskipTests` / `-Djacoco.skip` / `-Dpitest.skip` 绕过质量门。
 2. 不用 Lombok（`@Data`、`@Slf4j` 等都禁止）。值对象、DTO 用 Java `record`；实体用显式 getter/行为方法。
 3. 包角色就是约束：`kernel`、`domain.<ctx>`、`domain.<ctx>.event`、`app.<ctx>`、`app.workflow.<name>`、`infrastructure.<ctx>`、`infrastructure.integration.<name>`、`adapter`、`start`。根包只放唯一的 Spring Boot 入口。
 4. 普通 `app.<ctx>` 不能依赖其他 app 上下文或其他 domain 上下文；只有 `app.workflow.<name>` 可以编排多个 app；它不能 import domain。
@@ -15,6 +15,8 @@
 9. `domain` 只依赖 JDK、kernel 和自己的 domain；禁止 JDBC、网络、文件、日志等 JDK 基础设施 API。
 10. 不新增无法自动验证的“规范”。能写成 Enforcer / ArchUnit / 测试的就写成检查；不能机器的，只能明确写“建议”，不要写成硬约束。
 11. 不要为新业务上下文往 `ArchitectureTest` 加 `order`、`inventory` 这类业务名单。规则是通用的，按包角色自动覆盖。
+12. 质量门不得擅自降低：JaCoCo 行覆盖 kernel ≥100%、domain/app ≥90%、infrastructure ≥85%、adapter ≥90%；PITest（domain/app）变异分数和测试覆盖均 ≥90%。确需调整阈值，必须由用户明确同意并同步改文档，不能用 skip 开关。
+13. 数据库 schema 不允许任何 `FOREIGN KEY` / `REFERENCES`；上下文关系用应用层 ID 维护。`SchemaForeignKeysTest` 失败时改设计，不要删检测器。
 
 ## 分层速查
 
@@ -42,4 +44,4 @@
 
 ## 本地强制与远端限制
 
-本地 `mvn clean verify` 只是开发反馈。要让它成为不可绕过的合入闸门，远端还要配置分支保护、required check（CI 的 verify）和 CODEOWNERS 保护 `ArchitectureTest`、模块 POM、CI 配置。仅在文档里写“必须遵守”不构成强制。
+本地 `mvn clean verify` 已包含测试、架构规则、JaCoCo、PITest、SQL 外键检查和 Enforcer，但它仍是开发反馈：可以删测试、改 POM、改阈值或用 skip 参数绕过。要成为不可绕过的合入闸门，远端还要配置分支保护、required check（CI 的 verify）和 CODEOWNERS 保护 `ArchitectureTest`、模块 POM、CI 配置。仅在文档里写“必须遵守”不构成强制。

@@ -29,4 +29,20 @@ class MoneyTest {
         assertThatThrownBy(() -> new Money(null, "CNY"))
                 .isInstanceOf(DomainException.class);
     }
+
+    @Test
+    void acceptsZeroAndExactlyTwoDecimals() {
+        Money zero = new Money(new BigDecimal("0.00"), "CNY");
+        assertThat(zero.isPositive()).isFalse();
+
+        Money cents = new Money(new BigDecimal("1.23"), "CNY");
+        assertThat(cents.amount()).isEqualByComparingTo("1.23");
+        assertThat(cents.isPositive()).isTrue();
+    }
+
+    @Test
+    void rejectsNullCurrency() {
+        assertThatThrownBy(() -> new Money(new BigDecimal("1.00"), null))
+                .isInstanceOf(DomainException.class);
+    }
 }
