@@ -1,556 +1,138 @@
-# DDD Web Quick Start Domain
+# web-quick-start-domain
 
-> **符合DDD规范的Maven骨架项目** - 快速启动高质量的企业级应用开发
+> 一个 Java 25 + Spring Boot 4.2 的 DDD-lite Maven 脚手架。
+> 重点不是把类名叫 AggregateRoot / ValueObject，而是**让依赖规则真的会让构建失败**。
 
-[![Java](https://img.shields.io/badge/Java-25-orange.svg)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0.2-green.svg)](https://spring.io/projects/spring-boot)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+旧版（7ddf793）有 6 个模块、很多 DDD 词汇，但真实用例为 0；ArchUnit 1.4.0 在 JDK 25 下静默跳过了 213/247 个类。
+这一版完全重写：只保留一个能端到端跑通的 **Order** 纵切，以及一套可验证的约束。
 
-## 📋 目录
+## 快速开始
 
-- [项目特色](#项目特色)
-- [技术栈](#技术栈)
-- [项目架构](#项目架构)
-- [核心概念](#核心概念)
-- [目录结构](#目录结构)
-- [架构路线图](#架构路线图architecture-roadmap)
-- [开发指南](#开发指南)
-- [文档导航](#文档导航)
-- [常见问题](#常见问题)
-
----
-
-## 项目特色
-
-本项目严格遵循DDD（领域驱动设计）原则，提供：
-
-- ✅ **清晰的四层架构**：Domain → Application → Infrastructure → Adapter
-- ✅ **完整的DDD基础设施**：聚合根、值对象、领域事件、仓储、规格模式
-- ✅ **CQRS模式支持**：Command/Query分离，读写优化
-- ✅ **事件驱动架构**：支持Kafka和Spring事件，灵活切换
-- ✅ **完善的文档体系**：从入门到精通的完整指南
-- ✅ **完善的文档体系**：从入门到精通的完整指南
-
-**DDD符合度评分**：⭐ 8.6/10
-
----
-
-## 快速开始 ⭐
-
-### 5分钟上手
+要求：**JDK 25**。仓库自带 `mvnw`（首次会下载 Maven 3.10.2），也可以使用本机 Maven 3.9+。
 
 ```bash
-# 1. 克隆项目
-git clone <repository-url>
-cd web-quick-start-domain
-
-# 2. 编译项目
-mvn clean compile
-
-# 3. 运行测试
-mvn test
-
-# 4. 启动应用
-mvn spring-boot:run -pl start
+./mvnw verify          # 编译 + 单测 + 集成测试 + ArchUnit + Maven Enforcer
+./mvnw -DskipTests install
+./mvnw -pl start spring-boot:run
 ```
 
-### 环境要求
-
-- **JDK**: 25+（项目使用JDK 25）
-- **Maven**: 3.8+
-- **MySQL**: 8.0+
-
-### 验证代码质量
+然后（默认 `http://localhost:8080`，H2 内存库，开箱即用）：
 
 ```bash
-# 1. 编译验证
-mvn clean compile
+curl -sX POST http://localhost:8080/api/orders \
+  -H 'Content-Type: application/json' \
+  -d '{"customerId":"customer-1","amount":100.00,"currency":"CNY"}'
 
-# 2. 单元测试验证
-mvn test
-
-# 3. 启动验证（最关键）⭐
-mvn test -Dtest=ApplicationStartupTests -pl test
+curl -sX POST http://localhost:8080/api/orders/<id>/pay
+curl -s http://localhost:8080/api/orders/<id>
 ```
 
-详细流程：参考 [TDD 流程规范](openspec/config.yaml)
+接口：`POST /api/orders`、`GET /api/orders/{id}`、`POST /api/orders/{id}/pay`、`POST /api/orders/{id}/cancel`。
+规则冲突返回 409 `application/problem+json`；找不到 404；非法 id 400；订单号是 UUID。
 
----
+## 模块与依赖方向
 
-## 技术栈
+```mermaid
+flowchart TB
+    ADAPTER["adapter<br/>REST Controller / 入站适配"]
+    APP["app<br/>OrderAppService / 用例 · @Transactional"]
+    DOMAIN["domain<br/>Order · Money · OrderRepository(port)"]
+    INFRA["infrastructure<br/>JdbcOrderRepository / Spring JDBC"]
+    START["start<br/>ArchetypeApplication · 组装"]
 
-| 分类       | 技术                | 版本          | 说明       |
-|----------|-------------------|-------------|----------|
-| **语言**   | Java              | 25          | 虚拟线程支持   |
-| **核心框架** | Spring Boot       | 4.0.2       | 基础框架     |
-| **持久层**  | MyBatis Plus      | 3.5.16      | ORM框架    |
-| **消息队列** | Kafka             | -           | 事件驱动（可选） |
-| **缓存**   | Redis             | -           | 分布式缓存    |
-| **搜索**   | Elasticsearch     | -           | 全文搜索（可选） |
-| **工具库**  | Lombok            | latest      | 简化代码     |
-| **工具库**  | MapStruct         | 1.5.5.Final | 对象映射     |
-| **测试**   | JUnit 5 + Mockito | -           | 单元测试     |
-
----
-
-## 项目架构
-
-### 四层架构
-
-本项目采用严格的 DDD 四层架构，依赖方向为：
-**Adapter → Application → Domain ← Infrastructure**
-
-> 📖 详细的架构图和各层职责请参考 [项目知识库 - 四层架构原则](AGENTS.md#四层架构原则)
-
-### 各层职责（简表）
-
-| 层                  | 职责   | 详解                               |
-|--------------------|------|----------------------------------|
-| **Domain**         | 领域模型 | [详细规范](domain/AGENTS.md)         |
-| **Application**    | 用例编排 | [详细规范](app/AGENTS.md)            |
-| **Infrastructure** | 基础设施 | [详细规范](infrastructure/AGENTS.md) |
-| **Adapter**        | 接口适配 | [详细规范](adapter/AGENTS.md)        |
-
-
-
----
-
-## 核心概念
-
-### DDD核心元素
-
-#### 1. 聚合根（Aggregate Root）
-
-**定义**：聚合根是领域模型中的一致性边界，负责维护业务规则。
-
-**示例**：OrderAggr（订单聚合根）
-
-```java
-public class OrderAggr extends AggregateRoot<OrderAggr, OrderId> {
-    private OrderId id;
-    private List<OrderItem> items;
-    private OrderStatus status;
-
-    // 创建订单
-    public static OrderAggr create(String customerId, Money totalAmount) {
-        OrderAggr order = new OrderAggr();
-        order.id = OrderId.generate();
-        order.status = OrderStatus.CREATED;
-        order.recordEvent(new OrderCreatedEvent(order.id));
-        return order;
-    }
-
-    // 支付订单
-    public void pay(PaymentMethod method) {
-        if (this.status != OrderStatus.CREATED) {
-            throw new IllegalStateException("只有已创建的订单可以支付");
-        }
-        this.status = OrderStatus.PAID;
-        this.recordEvent(new OrderPaidEvent(this.id));
-    }
-}
+    ADAPTER --> APP
+    APP --> DOMAIN
+    INFRA --> DOMAIN
+    START --> ADAPTER
+    START --> INFRA
 ```
 
-#### 2. 值对象（Value Object）
+| 模块 | 放什么 | 不允许依赖 |
+|---|---|---|
+| `domain` | 聚合、实体、值对象、领域规则、端口接口 | Spring / JDBC / Jackson / slf4j / Lombok，以及任何其他项目模块 |
+| `app` | 用例编排、Command、View DTO、事务边界（`@Transactional`） | infrastructure、adapter |
+| `infrastructure` | 端口实现：Spring JDBC、外部网关等 | app、adapter |
+| `adapter` | Controller、请求/响应对象、异常到 HTTP 的翻译 | infrastructure |
+| `start` | 启动类与配置，唯一的“装配点” | — |
 
-**定义**：值对象通过属性值来标识，没有身份标识，不可变。
+`domain` 的 `OrderRepository` 是端口；`infrastructure.JdbcOrderRepository` 实现它；
+`app.OrderAppService` 的构造器只看到 `OrderRepository`，运行时由 Spring 注入实现。
+**Spring DI 只解决运行时的替换；编译期的依赖方向靠 Maven Enforcer + ArchUnit 守住。**
 
-**示例**：Money（金额值对象）
+## 这些约束不是写在文档里就算数的
 
-```java
-@AllArgsConstructor
-@FieldDefaults(makeFinal = true, level = PRIVATE)
-public class Money {
-    private BigDecimal amount;
-    private String currency;
+| 约束 | 谁在强制执行 |
+|---|---|
+| domain 只能依赖 JDK 与自身 | `domain/pom.xml` 的 `bannedDependencies` + `ArchitectureTest.domainDependsOnlyOnTheJdkAndItself` |
+| app 不依赖 infrastructure / adapter | `app/pom.xml` Enforcer + `applicationAndAdapterNeverDependOnInfrastructure` |
+| adapter 不依赖 infrastructure | `adapter/pom.xml` Enforcer + 同一规则 |
+| 分层白名单（app 只能 domain+Spring 注释；infra 只能 domain+Spring JDBC；adapter 只能 app+domain+Spring Web） | `ArchitectureTest` 的 `onlyDependOnClassesThat` |
+| 模块无循环依赖 | `ArchitectureTest.modulesHaveNoCycles` |
+| domain 不用 `@Transactional` | `ArchitectureTest.domainIsNotTransactional` |
+| 禁止 Lombok（`@Data` / `@Slf4j`） | 根 POM Enforcer 的 `bannedDependencies`（`org.projectlombok:*`） |
+| Java 25 + Maven 3.9+ | 根 POM Enforcer 的 `requireJavaVersion` / `requireMavenVersion` |
+| 不允许“空规则”或“只导入几十个类还 PASS” | `ArchitectureTest` 没有 `allowEmptyShould(true)`；先断言导入类数 ≥ 15 和两个 sentinel 类 |
 
-    public Money add(Money other) {
-        if (!this.currency.equals(other.currency)) {
-            throw new IllegalArgumentException("币种不同");
-        }
-        return new Money(this.amount.add(other.amount), this.currency);
-    }
-}
+为什么不用 Lombok：`@Data`、`@Slf4j` 是 SOURCE retention，ArchUnit 读字节码根本看不到；
+上一版写了“禁止 @Data”的 ArchUnit 规则却永远 PASS。这里直接不引入 Lombok，值对象和 DTO 用 `record`。
+
+## 代码地图
+
+```text
+domain/
+  DomainException.java
+  order/Order.java           聚合：place / pay / cancel，非法状态抛异常
+        OrderId.java         值对象（UUID）
+        CustomerId.java      值对象（非空、≤64 字符）
+        Money.java           值对象（≥0、最多两位小数、3 位大写币种）
+        OrderStatus.java     CREATED / PAID / CANCELLED
+        OrderRepository.java 端口
+app/
+  order/OrderAppService.java  create / pay / cancel / get + @Transactional
+        CreateOrderCommand.java / OrderView.java
+infrastructure/
+  order/JdbcOrderRepository.java   implements OrderRepository
+  resources/db/schema.sql
+adapter/
+  order/OrderController.java      /api/orders
+        CreateOrderRequest.java / OrderResponse.java
+        ApiExceptionHandler.java  DomainException→409, NotFound→404, bad id→400
+start/
+  ArchetypeApplication.java
+  src/test/.../ArchitectureTest.java   可执行的架构规则
+  src/test/.../OrderFlowTest.java      HTTP → app → 领域 → JDBC → H2 端到端
 ```
 
-#### 3. 领域事件（Domain Event）
-
-**定义**：领域事件表示领域中发生的事情，用于实现事件驱动架构。
-
-**示例**：OrderCreatedEvent
-
-```java
-public class OrderCreatedEvent extends DomainEvent {
-    private OrderId orderId;
-
-    @Override
-    public String getEventTypeName() {
-        return "OrderCreated";
-    }
-}
-```
-
-#### 4. 仓储（Repository）
-
-**定义**：仓储负责聚合根的持久化和检索，隐藏数据访问细节。
-
-**示例**：OrderAggrRepository
-
-```java
-public interface OrderAggrRepository {
-    void save(OrderAggr order);  // 保存聚合根
-    OrderAggr findById(OrderId id);  // 根据ID查找
-    List<OrderAggr> findByCustomerId(String customerId);  // 查询
-}
-```
-
-### 设计模式
-
-#### CQRS（Command Query Responsibility Segregation）
-
-**定义**：命令查询职责分离，将读写操作分离。
-
-**示例**：
-
-```java
-// Command：创建订单
-public class CreateOrderCommand {
-    private String customerId;
-    private Money totalAmount;
-}
-
-// Query：查询订单
-public class OrderQuery {
-    private String customerId;
-}
-
-// ApplicationService
-public class OrderAppService {
-    public OrderId create(CreateOrderCommand command) { ... }
-    public List<OrderDTO> query(OrderQuery query) { ... }
-}
-```
-
-#### Specification（规格模式）
-
-**定义**：封装业务规则，可组合、可复用。
-
-**示例**：
-
-```java
-public interface OrderSpecification extends Specification<OrderAggr> {
-    // 可支付订单规格
-    static OrderSpecification payable() {
-        return order -> order.getStatus() == OrderStatus.CREATED;
-    }
-}
-
-// 使用
-List<OrderAggr> payableOrders = orderRepository.findAll()
-    .stream()
-    .filter(OrderSpecification.payable().toPredicate())
-    .toList();
-```
-
----
-
-## 目录结构
-
-```
-web-quick-start-domain/
-├── domain/              # 领域层（核心业务逻辑）
-│   └── src/main/java/org/smm/archetype/domain/
-│       ├── common/      # 通用领域对象
-│       │   ├── file/    # 文件管理
-│       │   ├── search/  # 搜索
-│       │   └── event/   # 领域事件
-│       └── _shared/     # 共享领域对象
-│           ├── base/    # 领域对象基类
-│           ├── client/  # 技术客户端接口
-│           └── event/   # 事件相关
-│
-├── app/                 # 应用层（用例编排）
-│   └── src/main/java/org/smm/archetype/app/
-│       └── _shared/     # 共享应用服务
-│           ├── event/   # 事件处理器
-│           └── query/   # 查询服务
-│
-├── infrastructure/      # 基础设施层（技术实现）
-│   └── src/main/java/org/smm/archetype/infrastructure/
-│       ├── common/      # 通用基础设施
-│       │   ├── cache/   # 缓存实现
-│       │   ├── file/    # 文件存储
-│       │   ├── log/     # 日志服务
-│       │   ├── notification/ # 通知服务
-│       │   └── search/  # 搜索实现
-│       ├── _shared/     # 共享基础设施
-│       │   ├── event/   # 事件发布
-│       │   ├── generated/ # MyBatis Plus生成代码
-│       │   └── retry/   # 重试策略
-│       └── config/      # 配置类
-│
-├── adapter/             # 接口层（对外接口）
-│   └── src/main/java/org/smm/archetype/adapter/
-│       ├── access/      # 接入层
-│       │   ├── listener/  # 事件监听器
-│       │   └── schedule/  # 定时任务
-│       └── config/      # 配置类
-│
-├── start/               # 启动模块
-│   └── src/main/java/org/smm/archetype/
-│       ├── config/      # 配置类（Bean装配）
-│       └── Application.java
-│
-├── test/                # 测试模块
-│   ├── src/test/java/
-│   │   ├── org/smm/archetype/test/
-│   │   │   ├── base/    # 测试基类
-│   │   │   ├── unit/    # 单元测试
-│   │   │   └── integration/ # 集成测试
-│   │   └── resources/   # 测试资源
-│   └── pom.xml          # 测试配置
-│
-├── openspec/             # OpenSpec 规范目录
-│   ├── changes/         # 变更记录
-│   └── specs/           # 功能规格
-│
-├── AGENTS.md            # 项目知识库（架构概览、模块指南）
-├── README.md            # 本文件
-└── pom.xml              # Maven配置
-```
-
----
-
-## 架构路线图（Architecture Roadmap）
-
-以下模块是计划中但尚未实现的模块：
-
-### 📦 Product 模块 [尚未实现]
-
-**状态：** 计划中，代码示例仅作演示
-
-**目标功能：**
-- 产品管理的核心业务逻辑
-- 产品创建、查询、更新、删除
-- 产品库存管理
-
-**示例代码：**
-
-```java
-// 创建聚合根
-public class ProductAggr extends AggregateRoot<ProductAggr, ProductId> {
-    // 业务逻辑
-}
-
-// 创建仓储接口
-public interface ProductRepository {
-    Product findById(ProductId id);
-    void save(Product product);
-}
-```
-
-> **注意**：上述代码仅为架构示例，实际实现尚未开始。
-
-### 👤 User 模块 [尚未实现]
-
-**状态：** 计划中，尚未开始设计
-
-**目标功能：**
-- 用户注册、登录
-- 用户信息管理
-- 用户权限管理
-
-> **注意**：该模块目前仅处于规划阶段。
-
----
-
-## 开发指南
-
-### 开发新功能的步骤
-
-1. **创建领域模型** → 参考 [Domain 层指南](domain/AGENTS.md)
-2. **实现应用服务** → 参考 [Application 层指南](app/AGENTS.md) 和 [Start 模块指南](start/AGENTS.md)
-3. **开发 Controller** → 参考 [Adapter 层指南](adapter/AGENTS.md)
-4. **实现 Repository** → 参考 [Infrastructure 层指南](infrastructure/AGENTS.md)
-5. **编写测试** → 参考 [Test 模块指南](test/AGENTS.md)
-6. **验证代码质量** → 参考 [TDD 流程规范](openspec/config.yaml)
-
-> 💡 每个步骤的详细代码示例和最佳实践请参考对应的模块指南。
-
----
-
-## 文档导航
-
-### 📚 完整文档索引
-
-| 文档                                           | 用途                   | 读者      |
-|----------------------------------------------|----------------------|---------|
-| **[项目知识库](AGENTS.md)**                       | 项目架构概览和架构偏差分析        | 开发者、架构师 |
-| **[AI开发指南](CLAUDE.md)**                      | AI开发元指南（包含文档导航和快速参考） | 开发者、AI  |
-| **[Maven Archetype使用指南](ARCHETYPE%20用法.md)** | 快速生成基于DDD架构的Java项目骨架 | 开发者     |
-| **[TDD 流程规范](openspec/config.yaml)**         | 四阶段 TDD 验证流程         | 开发者、AI  |
-
-### 📚 项目知识库（AGENTS.md）
-
-| 文档                                                | 用途              | 读者      |
-|---------------------------------------------------|-----------------|---------|
-| **[项目知识库概览](AGENTS.md)**                          | 项目架构概览和架构偏差分析   | 开发者、架构师 |
-| **[Domain层指南](domain/AGENTS.md)**                 | 领域层核心业务逻辑和约定    | 后端开发者   |
-| **[Infrastructure层指南](infrastructure/AGENTS.md)** | 基础设施层技术实现和约定    | 后端开发者   |
-| **[Application层指南](app/AGENTS.md)**               | 应用层CQRS和用例编排    | 后端开发者   |
-| **[Adapter层指南](adapter/AGENTS.md)**               | 接口层REST控制器和事件监听 | 后端开发者   |
-| **[Start模块指南](start/AGENTS.md)**                  | 启动模块Bean装配和配置   | 后端开发者   |
-| **[Test模块指南](test/AGENTS.md)**                    | 测试模块测试规范和最佳实践   | 测试开发者   |
-
-### 🎯 按角色查找文档
-
-#### 初学者
-
-1. 阅读 [项目知识库](AGENTS.md) - 编码规范
-
-#### 有经验开发者
-
-1. 阅读 [项目知识库](AGENTS.md) - 编码规范
-
-#### 架构师
-1. 阅读 [README.md](README.md) - 项目架构
-
----
-
-## 常见问题
-
-### Q1: 如何快速上手？
-
-**A**: 阅读 README.md - 项目架构和快速开始部分。
-
-### Q2: 代码修改后如何验证？
-
-**A**: 按照以下顺序验证：
-```bash
-mvn clean compile  # 编译验证
-mvn test          # 单元测试验证
-mvn test -Dtest=ApplicationStartupTests -pl test  # 启动验证
-```
-
-详细流程：参考 [TDD 流程规范](openspec/config.yaml)
-
-### Q3: 如何解决循环依赖？
-
-**A**: 绝对禁止使用@Lazy、ObjectProvider等，必须通过重构解决：
-- 跨配置类：使用构造器注入 + Optional
-- 同配置类：使用@Bean方法参数注入
-
-参考：[Start 模块指南](start/AGENTS.md) - 依赖隔离原则
-
-### Q4: 测试环境配置说明？
-
-**A**: 测试环境使用独立配置，与生产环境解耦：
-
-| 配置文件               | 位置                         | 说明         |
-|--------------------|----------------------------|------------|
-| `application.yaml` | `test/src/test/resources/` | H2 内存数据库配置 |
-| `logback-test.xml` | `test/src/test/resources/` | 测试专用日志配置   |
-
-**H2 数据库配置要点**：
-
-- 使用 MySQL 兼容模式（`MODE=MySQL`）
-- 启用大小写不敏感（`CASE_INSENSITIVE_IDENTIFIERS=TRUE`）
-- 单元测试无需启动 Spring 上下文
-
-**日志配置要点**：
-
-- `logback-test.xml` 优先级高于 `logback-spring.xml`
-- 不依赖 Spring Profile，单元测试直接可用
-
-### Q6: 如何学习DDD？
-
-**A**: 推荐阅读顺序：
-1. [README.md](README.md) - 项目架构和快速开始部分
-2. [项目知识库](AGENTS.md) - 各模块详细规范
-
-### Q6: 配置类应该放哪里？
-
-**A**: **必须在start模块**的config包下：
-```
-start/src/main/java/org/smm/archetype/config/
-├── OrderConfigure.java
-└── ...
-```
-
-**命名规范**：使用 `{Aggregate}Configure` 格式，如 `OrderConfigure`。
-
-**禁止**：在adapter/infrastructure模块创建配置类。
-
-参考：[Start 模块指南](start/AGENTS.md) - 依赖隔离原则
-
-### Q7: 如何使用外部调度框架（XXL-JOB、PowerJob）？
-
-**A**: 使用项目内置的 `ExternalSchedulerRetryStrategy`：
-
-**配置文件（application.yml）**：
-```yaml
-middleware:
-  event:
-    retry:
-      strategy: external-scheduler  # 启用外部调度策略
-      interval-minutes: 5           # 重试间隔（分钟）
-```
-
-**支持的框架**：
-- XXL-JOB
-- PowerJob
-- SchedulerX
-- 其他分布式任务调度框架
-
-详细指南：参见 `infrastructure/_shared/event/retry/ExternalSchedulerRetryStrategy.java`
-
-### Q8: 日志文件在哪里？如何配置？
-
-**A**: 日志文件默认输出到项目内部的 `.logs` 隐藏文件夹：
-
-```
-.logs/
-├── app.log              # 主日志（30天保留）
-├── current.log          # 当前会话日志
-├── error.log            # 错误日志
-└── audit.log            # 审计日志（180天保留）
-```
-
-**配置文件位置**：
-
-- `start/src/main/resources/application.yaml` - 日志路径和级别配置
-- `start/src/main/resources/logback-spring.xml` - 日志格式和轮转策略
-
-**关键特性**：
-
-- ✅ 敏感信息自动脱敏（密码、token、手机号、身份证号、银行卡号、邮箱）
-- ✅ 异步日志记录（队列大小2048，永不阻塞）
-- ✅ 日志轮转（按日期和大小分割）
-- ✅ 审计日志独立存储（180天保留，满足GDPR和等保要求）
-
-详细指南：[日志配置快速开始](specs/1-fix-logging-output/quickstart.md)
-
----
-
-## 🎯 总结
-
-本项目提供了一个**符合DDD规范、生产就绪**的Maven骨架项目：
-
-- ✅ **架构清晰**：四层架构，职责明确
-- ✅ **文档完善**：从入门到精通的完整指南
-- ✅ **质量保障**：完善的测试和验证流程
-
-**适合场景**：
-- ⭐⭐⭐⭐⭐ 学习DDD
-- ⭐⭐⭐⭐ 快速原型
-- ⭐⭐ 企业级应用（需要根据业务调整）
-
-**下一步**：
-
-1. 阅读 [项目知识库](AGENTS.md) 学习各模块规范
-
----
-
-**文档版本**: v3.1
-**最后更新**: 2026-02-19
-**维护者**: Leonardo
+## 测试
+
+| 测试 | 层 | 验证什么 |
+|---|---|---|
+| `domain/**/OrderTest`、`MoneyTest` | domain（纯 Java，无 Spring） | 状态迁移、值对象校验、按值相等 |
+| `app/**/OrderAppServiceTest` | app（手写内存 Repository） | 用例流程、找不到、非法 id |
+| `infrastructure/**/JdbcOrderRepositoryTest` | infrastructure（H2） | 插入、更新、查不到 |
+| `adapter/**/OrderControllerTest` | adapter（MockMvc standalone） | HTTP 状态码、JSON、异常映射 |
+| `start/**/OrderFlowTest` | 全链路 | POST 创建 → pay → GET → 重复 pay 409 |
+| `start/**/ArchitectureTest` | 架构 | 依赖白名单、无循环、domain 无事务、导入断言 |
+
+## 怎么加一个新用例
+
+1. `domain`：改聚合行为 / 加值对象校验，需要访问数据库时在 domain 加**端口接口**。
+2. `app`：加 `XxxAppService` 与 Command/View record；`@Transactional` 只放这一层的 public 用例方法上。
+3. `infrastructure`：实现 domain 端口（Spring JDBC / HTTP 适配器均可），不要写业务规则。
+4. `adapter`：加 Controller / Request / Response；用 `ProblemDetail` 做错误响应。
+5. 补同层测试；最后 `./mvnw verify`。规则失败就修代码，不要删规则。
+
+## 明确不做 / 留白
+
+- 不做 CQRS 框架、领域事件/outbox、事件总线、MapStruct、搜索 DSL、AOP 日志、Spring Security、Actuator。
+- 不用 MyBatis：持久化是 Spring JDBC 的 `JdbcClient`，类少、无魔法；要 MyBatis 时只换 `infrastructure`，domain 端口不动。
+- 数据库默认 H2 内存；生产换 MySQL/PostgreSQL 时改 `start/src/main/resources/application.yaml` 的 datasource 并调整 `db/schema.sql` 方言。
+- `JdbcOrderRepository.save` 是 update-then-insert，不是并发安全的（代码里有 `shortcut:` 注释）；并发写入前加乐观锁或 upsert。
+- 没有鉴权、没有分页；这是骨架，不是成品业务系统。
+
+## 作为模板使用
+
+把仓库当 GitHub Template / 直接复制，改 `groupId`、`artifactId`、根包 `org.smm.archetype` 与 `start` 的 datasource 即可。
+规则和测试会跟着新名字一起走；不要只改文档不改代码。
+
+更详细的规则说明与验证方式见 [docs/architecture.md](docs/architecture.md)。
