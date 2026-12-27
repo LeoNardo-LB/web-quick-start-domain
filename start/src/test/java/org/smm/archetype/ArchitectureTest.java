@@ -11,7 +11,9 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.annotation.Transactional;
+import org.smm.archetype.adapter.checkout.CheckoutController;
 import org.smm.archetype.adapter.order.OrderController;
+import org.smm.archetype.domain.inventory.Stock;
 import org.smm.archetype.domain.order.Order;
 
 /**
@@ -31,9 +33,11 @@ class ArchitectureTest {
         // ArchUnit only logs a WARN when a class file cannot be read; assert instead.
         assertThat(imported.size())
                 .as("architecture classes imported (did a module drop off the classpath?)")
-                .isGreaterThanOrEqualTo(15);
-        assertThat(imported.get(Order.class)).as("domain sentinel").isNotNull();
-        assertThat(imported.get(OrderController.class)).as("adapter sentinel").isNotNull();
+                .isGreaterThanOrEqualTo(30);
+        assertThat(imported.get(Order.class)).as("domain.order sentinel").isNotNull();
+        assertThat(imported.get(Stock.class)).as("domain.inventory sentinel").isNotNull();
+        assertThat(imported.get(OrderController.class)).as("adapter.order sentinel").isNotNull();
+        assertThat(imported.get(CheckoutController.class)).as("adapter.checkout sentinel").isNotNull();
     }
 
     @Test
@@ -61,10 +65,11 @@ class ArchitectureTest {
     }
 
     @Test
-    void infrastructureDependsOnlyOnDomainAndSpringJdbc() {
+    void infrastructureDependsOnlyOnDomainAppAndSpringJdbc() {
         classes().that().resideInAPackage("..infrastructure..")
                 .should().onlyDependOnClassesThat()
-                .resideInAnyPackage("java..", "..infrastructure..", "..domain..", "org.springframework..")
+                .resideInAnyPackage("java..", "..infrastructure..", "..domain..", "..app..",
+                        "org.springframework..")
                 .check(imported);
     }
 
@@ -79,6 +84,36 @@ class ArchitectureTest {
     void domainIsNotTransactional() {
         classes().that().resideInAPackage("..domain..")
                 .should().notBeAnnotatedWith(Transactional.class)
+                .check(imported);
+    }
+
+    @Test
+    void domainContextsDoNotDependOnEachOther() {
+        noClasses().that().resideInAPackage("..domain.order..")
+                .should().dependOnClassesThat().resideInAPackage("..domain.inventory..")
+                .check(imported);
+        noClasses().that().resideInAPackage("..domain.inventory..")
+                .should().dependOnClassesThat().resideInAPackage("..domain.order..")
+                .check(imported);
+    }
+
+    @Test
+    void orderAndInventoryDoNotCallEachOtherDirectly() {
+        noClasses().that().resideInAPackage("..app.order..")
+                .should().dependOnClassesThat().resideInAnyPackage("..app.inventory..", "..domain.inventory..")
+                .check(imported);
+        noClasses().that().resideInAPackage("..app.inventory..")
+                .should().dependOnClassesThat().resideInAPackage("..app.order..")
+                .check(imported);
+    }
+
+    @Test
+    void checkoutIsTheOnlyCrossContextOrchestrator() {
+        noClasses().that().resideInAPackage("..app.checkout..")
+                .should().dependOnClassesThat().resideInAnyPackage("..app.inventory..", "..domain.inventory..")
+                .check(imported);
+        noClasses().that().resideInAnyPackage("..app.order..", "..app.inventory..")
+                .should().dependOnClassesThat().resideInAPackage("..app.checkout..")
                 .check(imported);
     }
 

@@ -1,4 +1,4 @@
-package org.smm.archetype.adapter.order;
+package org.smm.archetype.adapter.common;
 
 import org.smm.archetype.app.order.OrderNotFoundException;
 import org.smm.archetype.domain.DomainException;
@@ -7,7 +7,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Maps exceptions to RFC 7807 responses. */
+/** Maps exceptions to RFC 7807 responses for every adapter. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
