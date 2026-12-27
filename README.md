@@ -64,7 +64,8 @@ cd .\demo
 - **不是“任意 Maven + 任意 Java”**：最低 JDK 17、最高支持到 27、Maven 3.9+。旧 JDK/Maven 不保证可构建；这是 Spring Boot 4.2 与工程基线决定的下限。
 - 生成项目不依赖任何 `D:\...` 路径、本机 Maven 仓库路径或作者机器的 settings/mirror。但 Archetype 本身要能被 Maven 找到：本机开发用 `mvn install` 装到本地仓库；跨机器使用需把 `org.smm.archetype:web-quick-start-domain-archetype:1.0.0` 发布到你们的 Maven 仓库（未做）。
 - 生成项目自带 `mvnw`，之后构建只需要 JDK 17+ 和网络；网络只用于下载 Maven/依赖。
-- **规则挡本地代码，不挡人绕过流程**：CI 文件本身不是服务端闸门。删测试、改规则、改 POM 仍可能绕过；必须配置分支保护、required check（verify）和 CODEOWNERS 才真正不可绕。本轮没有修改 GitHub 远端设置。
+- **本地质量门 + 远端自动闸门已配置**：`main` 已启用 branch protection：required checks 为 `verify (17)`、`verify (25)`（strict），要求 PR、线性历史、禁止强推/删除、要求对话解决，并对管理员生效（`enforce_admins=true`）。直接 push 会被拒绝。
+- **仍有两项不能夸大为“绝对防绕过”**：一是若持有管理员令牌，仍可通过 GitHub API 修改保护设置；二是仓库目前只有唯一维护者，CODEOWNERS 已添加，但 `require_code_owner_reviews=false`（开启会锁死自己的 PR）。增加第二维护者后应启用 code owner review。
 
 ## 验证记录与详细报告
 
