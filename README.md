@@ -162,4 +162,4 @@ start/
 把仓库当 GitHub Template / 直接复制，改 `groupId`、`artifactId`、根包 `org.smm.archetype` 与 `start` 的 datasource 即可。
 规则和测试会跟着新名字一起走；不要只改文档不改代码。
 
-更详细的规则说明与验证方式见 [docs/architecture.md](docs/architecture.md)；跨模块交互调研见 [docs/interaction-patterns.md](docs/interaction-patterns.md)。
+更详细的规则说明与验证方式见 [docs/architecture.md](docs/architecture.md)；跨模块交互调研见 [docs/interaction-patterns.md](docs/interaction-patterns.md)；约束是否足够（2026-12-27 独立评审）见 [docs/constraint-review-2026-12-27.md](docs/constraint-review-2026-12-27.md)。
