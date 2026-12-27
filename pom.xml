@@ -4,104 +4,35 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <parent>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.1</version>
-        <relativePath/>
-    </parent>
-
     <groupId>org.smm.archetype</groupId>
-    <artifactId>web-quick-start-domain</artifactId>
+    <artifactId>web-quick-start-domain-archetype</artifactId>
     <version>1.0.0</version>
-    <packaging>pom</packaging>
-    <name>web-quick-start-domain</name>
-    <description>DDD-lite Java scaffold with executable architecture rules</description>
-
-    <modules>
-        <module>domain</module>
-        <module>app</module>
-        <module>infrastructure</module>
-        <module>adapter</module>
-        <module>start</module>
-    </modules>
+    <packaging>maven-archetype</packaging>
+    <name>web-quick-start-domain-archetype</name>
+    <description>Maven archetype for a DDD-lite Java scaffold with executable architecture rules</description>
 
     <properties>
-        <java.version>25</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <archunit.version>1.5.1</archunit.version>
-        <maven-enforcer-plugin.version>3.8.0</maven-enforcer-plugin.version>
+        <maven-archetype-plugin.version>3.4.1</maven-archetype-plugin.version>
     </properties>
 
-    <!-- Only versions here. Each module declares the dependencies it actually uses. -->
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>org.smm.archetype</groupId>
-                <artifactId>domain</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.smm.archetype</groupId>
-                <artifactId>app</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.smm.archetype</groupId>
-                <artifactId>infrastructure</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.smm.archetype</groupId>
-                <artifactId>adapter</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.tngtech.archunit</groupId>
-                <artifactId>archunit-junit5</artifactId>
-                <version>${archunit.version}</version>
-                <scope>test</scope>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
-
     <build>
-        <pluginManagement>
-            <plugins>
-                <plugin>
-                    <groupId>org.apache.maven.plugins</groupId>
-                    <artifactId>maven-enforcer-plugin</artifactId>
-                    <version>${maven-enforcer-plugin.version}</version>
-                </plugin>
-            </plugins>
-        </pluginManagement>
+        <extensions>
+            <extension>
+                <groupId>org.apache.maven.archetype</groupId>
+                <artifactId>archetype-packaging</artifactId>
+                <version>${maven-archetype-plugin.version}</version>
+            </extension>
+        </extensions>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-enforcer-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>enforce-baseline</id>
-                        <goals>
-                            <goal>enforce</goal>
-                        </goals>
-                        <configuration>
-                            <rules>
-                                <requireJavaVersion>
-                                    <version>[25,)</version>
-                                </requireJavaVersion>
-                                <requireMavenVersion>
-                                    <version>[3.9,)</version>
-                                </requireMavenVersion>
-                                <bannedDependencies>
-                                    <excludes>
-                                        <exclude>org.projectlombok:*</exclude>
-                                    </excludes>
-                                </bannedDependencies>
-                            </rules>
-                        </configuration>
-                    </execution>
-                </executions>
+                <artifactId>maven-archetype-plugin</artifactId>
+                <version>${maven-archetype-plugin.version}</version>
+                <configuration>
+                    <!-- Keep SCM dotfiles such as .gitignore inside the archetype JAR. -->
+                    <useDefaultExcludes>false</useDefaultExcludes>
+                </configuration>
             </plugin>
         </plugins>
     </build>

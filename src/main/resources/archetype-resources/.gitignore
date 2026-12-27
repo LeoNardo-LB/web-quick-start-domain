@@ -1,0 +1,92 @@
+# ===========================================
+# Build and IDE ignores
+# ===========================================
+
+# ===================
+# 构建产物
+# ===================
+target/
+build/
+out/
+dist/
+*.class
+*.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# ===================
+# IDE 配置
+# ===================
+
+# IntelliJ IDEA
+.idea/
+.openidea/
+*.iml
+*.ipr
+*.iws
+
+# Eclipse
+.project
+.classpath
+.settings/
+.apt_generated
+.factorypath
+.springBeans
+.sts4-cache
+
+# VS Code
+.vscode/
+
+# NetBeans
+nbproject/private/
+nbbuild/
+nbdist/
+.nb-gradle/
+
+# ===================
+# Kotlin 编译缓存
+# ===================
+.kotlin/
+
+# ===================
+# 日志文件
+# ===================
+.logs/
+_logs/
+*.log
+*.log.*
+
+# ===================
+# 系统文件
+# ===================
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+nul
+
+# ===================
+# 依赖目录
+# ===================
+node_modules/
+
+# ===================
+# Python 缓存
+# ===================
+__pycache__/
+*.py[cod]
+*$py.class
+.ruff_cache/
+
+# ===================
+# AI 工具目录（本地）
+# ===================
+.sisyphus/
+
+# ===================
+# 测试缓存
+# ===================
+scripts/.test-cache/

@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<archetype-descriptor
+    xmlns="http://maven.apache.org/plugins/maven-archetype-plugin/archetype-descriptor/1.1.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/plugins/maven-archetype-plugin/archetype-descriptor/1.1.0 https://maven.apache.org/xsd/archetype-descriptor-1.1.0.xsd"
+    name="web-quick-start-domain">
+
+    <fileSets>
+        <!-- Executables, SCM dotfiles and CI expressions must be copied verbatim, not run through Velocity. -->
+        <fileSet filtered="false" packaged="false" encoding="UTF-8">
+            <directory></directory>
+            <includes>
+                <include>mvnw</include>
+                <include>mvnw.cmd</include>
+                <include>.mvn/**</include>
+                <include>.github/**</include>
+                <include>.gitignore</include>
+                <include>.gitattributes</include>
+                <include>LICENSE</include>
+            </includes>
+        </fileSet>
+        <fileSet filtered="true" packaged="false" encoding="UTF-8">
+            <directory></directory>
+            <includes>
+                <include>pom.xml</include>
+                <include>README.md</include>
+                <include>AGENTS.md</include>
+                <include>docs/**</include>
+            </includes>
+        </fileSet>
+    </fileSets>
+
+    <modules>
+        <module id="kernel" dir="kernel" name="kernel">
+            <fileSets>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/main/java</directory>
+                    <includes><include>**/*.java</include></includes>
+                </fileSet>
+            </fileSets>
+        </module>
+        <module id="domain" dir="domain" name="domain">
+            <fileSets>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/main/java</directory>
+                    <includes><include>**/*.java</include></includes>
+                </fileSet>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/test/java</directory>
+                    <includes><include>**/*.java</include></includes>
+                </fileSet>
+            </fileSets>
+        </module>
+        <module id="app" dir="app" name="app">
+            <fileSets>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/main/java</directory>
+                    <includes><include>**/*.java</include></includes>
+                </fileSet>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/test/java</directory>
+                    <includes><include>**/*.java</include></includes>
+                </fileSet>
+            </fileSets>
+        </module>
+        <module id="infrastructure" dir="infrastructure" name="infrastructure">
+            <fileSets>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/main/java</directory>
+                    <includes><include>**/*.java</include></includes>
+                </fileSet>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/main/resources</directory>
+                    <includes><include>**/*</include></includes>
+                </fileSet>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/test/java</directory>
+                    <includes><include>**/*.java</include></includes>
+                </fileSet>
+            </fileSets>
+        </module>
+        <module id="adapter" dir="adapter" name="adapter">
+            <fileSets>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/main/java</directory>
+                    <includes><include>**/*.java</include></includes>
+                </fileSet>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/test/java</directory>
+                    <includes><include>**/*.java</include></includes>
+                </fileSet>
+            </fileSets>
+        </module>
+        <module id="start" dir="start" name="start">
+            <fileSets>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/main/java</directory>
+                    <includes><include>**/*.java</include></includes>
+                </fileSet>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/main/resources</directory>
+                    <includes><include>**/*</include></includes>
+                </fileSet>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/test/java</directory>
+                    <includes><include>**/*.java</include></includes>
+                </fileSet>
+            </fileSets>
+        </module>
+    </modules>
+
+    <requiredProperties>
+        <requiredProperty key="groupId"/>
+        <requiredProperty key="artifactId"/>
+        <requiredProperty key="version"/>
+        <requiredProperty key="package"/>
+    </requiredProperties>
+</archetype-descriptor>

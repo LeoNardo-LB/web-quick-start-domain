@@ -1,0 +1,122 @@
+# 架构与可执行规则
+
+规则按**包角色**写，不按业务名写。新增一个领域上下文 `payment`、`shipping` 或 `billing` 时，不需要修改 `ArchitectureTest`；只要包名落在已声明的角色里，它就自动受保护。
+
+## 包角色
+
+根包是 `${package}`。下表里的 `<ctx>` 是上下文名，`<name>` 是工作流/集成名；它们是占位符，不是固定业务列表。
+
+| 包 | 放什么 | 允许依赖 |
+|---|---|---|
+| `<root>` | 唯一 Spring Boot 入口 | JDK、Spring Boot 装配相关、kernel、adapter、infrastructure、start；根包只能有这一个类 |
+| `kernel` | 最小共享内核（`DomainException`） | 仅 JDK 和 kernel |
+| `domain.<ctx>` | 聚合、值对象、不变量、领域端口 | JDK、kernel、同上下文 domain/event |
+| `domain.<ctx>.event` | 已发布事实契约 | 必须是 public record；JDK、kernel、同事件包；字段只用 String/基本类型 |
+| `app.<ctx>` | 用例、Command/View DTO、事务边界 | JDK、kernel、同上下文 app/domain、任意 domain event、有限的 Spring API |
+| `app.workflow.<name>` | 跨上下文编排 AppService | JDK、kernel、任意 app/event/workflow；**不能依赖任何 domain** |
+| `infrastructure.<ctx>` | 端口实现（JDBC 等） | JDK、kernel、同上下文 domain/app/infrastructure、Spring stereotype + JDBC |
+| `infrastructure.integration.<name>` | 调用方端口的 ACL 实现 | JDK、kernel、任意 app；必须实现 app 端口；**不能依赖 domain** |
+| `adapter` | HTTP 入站、请求/响应、错误映射 | JDK、kernel、任意 app、adapter、Spring Web/HTTP/stereotype |
+| `start.<ctx>`（可选） | 额外装配 | JDK、kernel、adapter、infrastructure、start；不直接 import app/domain |
+
+`app.<ctx>` 与 `infrastructure.<ctx>` 的 `<ctx>` 必须相同才能互相引用；`app.workflow.*` 是唯一的 app 层跨上下文协调者，`infrastructure.integration.*` 是唯一的跨上下文同步适配层。
+
+```mermaid
+flowchart TB
+    ADAPTER["adapter<br/>入站"] --> APP["app + app.workflow"]
+    APP --> DOMAIN["domain + domain.event"]
+    INFRA["infrastructure + integration"] --> APP
+    INFRA --> DOMAIN
+    ADAPTER --> KERNEL["kernel"]
+    APP --> KERNEL
+    DOMAIN --> KERNEL
+    START["start"] --> ADAPTER
+    START --> INFRA
+```
+
+## 规则清单
+
+`ArchitectureTest` 共 16 条；没有 `allowEmptyShould(true)`。
+
+| 规则 | 说明 |
+|---|---|
+| `kernelDependsOnlyOnTheJdkAndKernel` | kernel 不得引入 Spring 或业务上下文 |
+| `domainDependsOnlyOnTheJdkKernelAndDomain` | domain 的外部依赖只有 JDK、kernel、domain |
+| `domainDoesNotUseInfrastructureJdkApis` | 明确禁止 `java.sql`、`javax.sql`、`java.net`、`java.nio.file`、`java.util.logging`、JMX、RMI、security 等 |
+| `appDependsOnlyOnTheJdkKernelDomainAndApplicationSpringApis` | app 只允许 Spring context、stereotype、`transaction.annotation`；JDBC/Web 等会失败 |
+| `adapterDependsOnlyOnTheJdkKernelApplicationAdapterAndSpringWeb` | adapter 不能 import domain；Spring 仅 Web/HTTP/stereotype |
+| `infrastructureDependsOnlyOnTheJdkKernelDomainApplicationInfrastructureAndSpringJdbc` | infrastructure 的 Spring 仅 stereotype + JDBC |
+| `bootstrapClassDependsOnlyOnTheJdkSpringBootAndCompositionRoot` | 根包入口不能直接依赖 app/domain |
+| `applicationAndAdapterNeverDependOnInfrastructure` | 即使白名单调整，也不允许 app/adapter → infrastructure |
+| `dependenciesFollowTheLayerAndContextPolicy` | 核心规则：按角色/上下文逐条检查依赖；跨上下文、workflow 位置、integration 位置都在这里 |
+| `allMainClassesUseDeclaredLayerAndContextPackages` | 根包下的每个 main 类都必须落入某个声明的角色；`org.smm...` 之外或随意新包都会失败 |
+| `rootPackageHasExactlyOneSpringBootEntryPoint` | 根包只能有一个类，且必须是 `@SpringBootApplication` |
+| `publishedEventContractsAreImmutablePublicRecords` | `domain.<ctx>.event` 中的类型必须是 public record；结合角色策略，字段不能带领域对象 |
+| `integrationAdaptersImplementAnApplicationPort` | `infrastructure.integration.*` 的实现类必须实现一个 app 端口 |
+| `transactionsLiveOnlyOnPublicAppServiceMethodsThatNeedOne` | 无类级 `@Transactional`；只能在 `app` / `app.workflow` 的 public 实例方法上；public 的 `*AppService` 方法必须有 |
+| `modulesHaveNoCycles` | Maven 模块（kernel/domain/app/infrastructure/adapter/start）无环 |
+| `contextGraphsHaveNoCycles` | domain、app、infrastructure 的上下文切片图无环 |
+
+## 导入完整性
+
+`importClasses()` 不是调用 `importPackages` 后数一个下限。它：
+
+1. 从根 `pom.xml` 读出所有 reactor 模块；
+2. 要求每个模块的 `target/classes` 都存在并且至少有一个 main class；
+3. 直接 `importPaths` 这些目录；
+4. 把文件系统里的全部 main class 名与 ArchUnit 实际导入的名称做**精确集合相等**；
+5. 任何包外类、漏读 class、模块遗漏都会失败。
+
+这就是为什么该规则不受 Archetype integration test 的 `target/test-classes/...` 路径影响，也不依赖测试类路径上依赖是目录还是 JAR。
+
+ArchUnit 1.5.1 读 class 失败默认只有 WARN；精确集合断言把这个漏洞变成构建失败。
+
+## Maven Enforcer
+
+- 根 POM：禁止 Lombok、要求 JDK 17–27、Maven 3.9+。
+- `kernel`：禁止 Spring、SLF4J、Jackson、MyBatis/Baomidou、Commons、Guava、Hutool 及其他业务模块。
+- `domain`：禁止 Spring、SLF4J、Jackson、MyBatis/Baomidou、Commons、Guava、Hutool，以及 app/infrastructure/adapter/start 模块。
+- `app`：禁止 infrastructure/adapter/start。
+- `infrastructure`：禁止 adapter/start；允许 app 是为了实现调用方端口（Gateway）。
+- `adapter`：禁止 infrastructure/start；不直接声明 domain 依赖。
+- `start`：只声明 adapter / infrastructure / H2 / 测试依赖。
+
+ArchUnit 仍检查传递进入 classpath 的越权 import；Enforcer 只是把很多绕过提前到依赖解析阶段。
+
+## 事务边界
+
+当前全部 `@Transactional` 都在 app 的 public 实例方法上。规则要求：
+
+- 类级 `@Transactional` 全局禁止；
+- public 的 `*AppService` 方法必须带 `@Transactional`，读方法可以 `readOnly = true`；
+- 非 app 层（包括 adapter、infrastructure、domain）不能带；
+- 编程式事务 API 不进入 app 的 Spring 白名单（只放行 `org.springframework.transaction.annotation`）。
+
+Spring 的代理仍要求外部调用（自调用不会经过代理）；静态规则不能替代这一点，新用例要有集成测试覆盖。
+
+## 如何证明规则会拦
+
+可以在临时副本里做这些破坏；源仓库不要提交这些类：
+
+1. 新建 `domain.payment.Payment` 引用 `domain.order.OrderId`，再让 `domain.order` 引用 `Payment`：角色策略和上下文无环规则失败。
+2. 在 `app.order` 里 import `domain.inventory.Stock`：角色策略失败。
+3. 在 `adapter.order` 里直接 import `domain.order.Order`：adapter 白名单和角色策略失败。
+4. 新建 public 的 `app.order.*AppService` 方法但不加 `@Transactional`：事务规则失败。
+5. 在 `domain` 模块的 `com.other` 包建类：导入精确断言失败。
+6. 在根包以外新增 `org.smm...` 下的业务类：导入精确断言 + 未声明角色失败。
+
+只改文档不能改变这些结果。
+
+## 添加约束的正确方式
+
+- 结构规则写成包角色或 ArchCondition，不写业务上下文名单。
+- 依赖版本/库级禁令写成对应模块 POM 的 Enforcer。
+- 新增或修改规则时，同时更新本文档的规则表和生成模板中的 `README.md` 约束表。
+- 不能机器检查的内容只能写“建议”，不得写成必须。
+
+## 已知边界
+
+- 分支保护、required check、CODEOWNERS 不在仓库文件内；本地 `mvn verify` 只能算开发反馈。远端必须单独设置才能防止直接绕过。
+- 没有覆盖率、变异测试或“数据库外键不能跨上下文”的自动检查；这些没有被当作已强制规则。
+- JDK 版本域是 17–27（Spring Boot 4.2 的支持范围），Maven 最低 3.9；更旧环境不支持。
+- 这是一个 DDD-lite 骨架，不是通用 BPM/消息平台；跨进程一致性需要 integration event + outbox，需要另行设计和补规则。

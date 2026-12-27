@@ -1,5 +1,5 @@
 # ===========================================
-# DDD Web Quick Start Domain - Git Ignore
+# Build and IDE ignores
 # ===========================================
 
 # ===================
@@ -22,6 +22,7 @@ dist/
 
 # IntelliJ IDEA
 .idea/
+.openidea/
 *.iml
 *.ipr
 *.iws

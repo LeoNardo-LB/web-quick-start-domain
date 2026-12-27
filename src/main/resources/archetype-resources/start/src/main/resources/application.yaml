@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: ${artifactId}
+  datasource:
+    # Zero-setup demo database. Point this at MySQL/PostgreSQL when you go to production.
+    url: jdbc:h2:mem:orders;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
+      data-locations: classpath:db/data.sql
+
+server:
+  port: 8080
