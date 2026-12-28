@@ -42,7 +42,7 @@
 2. 不用 Lombok（`@Data`、`@Slf4j` 等都禁止）。值对象、DTO 用 Java `record`；实体用显式 getter/行为方法，不提供 setter。
 3. 包角色就是约束：`kernel`、`domain.<ctx>`、`domain.<ctx>.event`、`app.<ctx>`、`app.workflow.<name>`、`infrastructure.<ctx>`、`infrastructure.integration.<name>`、`adapter`、`start`。根包只放唯一的 Spring Boot 入口。长流程用 `*Workflow`，短事务用例用 `*AppService`。
 4. 普通 `app.<ctx>` 不能依赖其他 app 上下文或其他 domain 上下文；只有 `app.workflow.<name>` 可以编排多个 app；它不能 import domain。
-5. 应用上下文需要跨上下文同步能力或第三方 SDK 时，只能在自己或 workflow 的 app 层定义端口，由 `infrastructure.integration.<name>` 实现并翻译。public 适配器必须实现 app 端口，不能 import domain；SDK 包要写入 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`。app/domain 不能出现 SDK 类型，MyBatis 只能在普通 infrastructure 实现，不能在 integration。
+5. 应用上下文需要跨上下文同步能力或第三方 SDK 时，只能在自己或 workflow 的 app 层定义端口，由 `infrastructure.integration.<name>` 实现并翻译。public 适配器必须实现 app 端口，不能 import domain；SDK 包要写入 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`。app/domain 不能出现 SDK 类型，MyBatis 只能在普通 infrastructure 实现，不能在 integration。integration 额外允许 `org.springframework.beans.factory.annotation`（`@Value` 读取配置），其它 Spring 包仍不允许。
 6. Adapter 只依赖 app/kernel/Spring Web，永远不能 import domain 或 infrastructure。`app.*` 不能 import infrastructure。
 7. `domain.<ctx>.event` 里是 public record，只放 String/基本类型，不能带领域对象。普通 `app.<ctx>` 可以订阅任意事件；事件发布者不知道订阅者。
 8. `@Transactional` 只加在 `app.*` / `app.workflow.*` 的 `*AppService` 的 public 实例方法；所有 public 的 `*AppService` 方法都必须有它；全局禁止类级注解。AI/外部 SDK 的长流程放在 `*Workflow`（非事务），事务外调用外部端口，短数据库步骤仍调用 `*AppService`。

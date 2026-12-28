@@ -50,7 +50,7 @@ curl -s http://localhost:8080/api/orders/<orderId>          # 只读
 | `app.<ctx>` | 应用上下文 | JDK、kernel、自己的 domain、自己的 app；可以订阅任意上下文的 event；只允许 Spring 的 context / stereotype / transaction.annotation |
 | `app.workflow.<name>` | 跨上下文编排；`*Workflow` 为非事务长流程 | JDK、kernel、任意 app、任意 event、workflow；**不能 import domain** |
 | `infrastructure.<ctx>` | 持久化/本地实现 | JDK、kernel、同上下文的 domain/app/infrastructure；只允许 Spring stereotype + **MyBatis**（XML mapper，不用 JdbcClient） |
-| `infrastructure.integration.<name>` | 跨上下文 Gateway / 第三方 SDK 的 ACL | JDK、kernel、任意 app、同包 helper、Spring stereotype，以及 **integration-sdk-allowlist.txt** 中的包；public 类必须实现 app 端口；不能 import domain、MyBatis |
+| `infrastructure.integration.<name>` | 跨上下文 Gateway / 第三方 SDK 的 ACL | JDK、kernel、任意 app、同包 helper、Spring stereotype、`org.springframework.beans.factory.annotation`（`@Value`），以及 **integration-sdk-allowlist.txt** 中的包；public 类必须实现 app 端口；不能 import domain、MyBatis |
 | `adapter.<ctx>` | 入站 HTTP 适配 | JDK、kernel、任意 app、adapter；只允许 Spring stereotype / Web / HTTP；**永远不能 import domain 或 infrastructure** |
 | `start.<ctx>`（可选） | 装配代码 | 只允许 JDK、kernel、adapter、infrastructure、start；禁止直接 import app / domain |
 

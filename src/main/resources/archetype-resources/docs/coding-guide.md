@@ -191,6 +191,7 @@ public class CheckoutInspectionWorkflow {
 **放什么**：调用方 app 端口的实现、跨上下文翻译、第三方 SDK 适配。**不放什么**：domain 类型、MyBatis、业务决策、SDK 类型泄漏到 app 端口。
 
 - public 适配器 MUST 实现一个 app 端口；同包的 helper 可以是 package-private。
+- integration 的 Spring 导入白名单只有 stereotype 和 `org.springframework.beans.factory.annotation`（`@Value` 配置注入）；其它 Spring 包（例如 `Environment`）仍被禁止。
 - 第三方 SDK 包 MUST 先写进 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`，并显式加 POM 依赖；app/domain 永远不能 import SDK。
 - 只把对方上下文的应用 View/DTO 翻译成调用方语言；不要把对方 domain 对象、SDK 请求/响应对象透传出去。参数校验失败抛 `IllegalArgumentException`，找不到资源由调用方 app 处理/映射。
 - 同步跨上下文调用的唯一入口；普通 `infrastructure.<ctx>` 不能碰其他上下文。
