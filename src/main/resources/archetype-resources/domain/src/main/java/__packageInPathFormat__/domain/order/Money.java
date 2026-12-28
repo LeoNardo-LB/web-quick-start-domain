@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import ${package}.kernel.DomainException;
 
+/** 金额与币种：非负、最多两位小数、三位大写币种码。 */
 public record Money(BigDecimal amount, String currency) {
 
     public Money {

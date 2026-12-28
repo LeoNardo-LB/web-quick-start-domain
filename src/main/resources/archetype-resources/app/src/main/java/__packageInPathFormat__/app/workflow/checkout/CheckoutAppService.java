@@ -41,6 +41,7 @@ public class CheckoutAppService {
         return new CheckoutView(order, inventoryGateway.findReservation(orderId));
     }
 
+    /** 取消订单并读回预占快照；库存释放由 OrderCancelled 监听器完成。 */
     @Transactional
     public CheckoutView cancel(String orderId) {
         OrderView order = orderAppService.cancel(orderId);

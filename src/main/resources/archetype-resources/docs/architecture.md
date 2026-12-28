@@ -4,7 +4,7 @@
 
 ## 包角色
 
-根包是 `${package}`。下表里的 `<ctx>` 是上下文名，`<name>` 是工作流/集成名；它们是占位符，不是固定业务列表。
+根包是项目的主 Java 包（即入口类所在包）。下表里的 `<ctx>` 是上下文名，`<name>` 是工作流/集成名；它们是占位符，不是固定业务列表。
 
 | 包 | 放什么 | 允许依赖 |
 |---|---|---|
@@ -99,6 +99,8 @@ ArchUnit 仍检查传递进入 classpath 的越权 import；Enforcer 只是把�
 
 ## 事务边界
 
+文档与注释也是可执行约束：`DocumentationTest` 检查所有 Markdown 从 `AGENTS.md` 可达、`docs/*.md` 被 AGENTS 文档地图直接链接、相对链接可解析、`business-code-map.md` 覆盖全部 domain 顶层类型/AppService/Workflow，以及关键类型和 public 方法的 Javadoc 是否存在。如何写见 [coding-guide.md](coding-guide.md)，按任务改见 [change-playbooks.md](change-playbooks.md)，业务映射见 [business-code-map.md](business-code-map.md)。
+
 当前全部 `@Transactional` 都在 app 的 public 实例方法上。规则要求：
 
 - 类级 `@Transactional` 全局禁止；
@@ -154,3 +156,4 @@ Spring 的代理仍要求外部调用（自调用不会经过代理）；静态�
 - SQLite 只在 `SchemaOwnershipTest` 中验证 schema 兼容；运行时默认数据源仍是 H2，切 SQLite 需改驱动、`data.sql` 与配置并补运行测试。
 - JDK 版本域是 17–27（Spring Boot 4.2 的支持范围），Maven 最低 3.9；更旧环境不支持。
 - 这是一个 DDD-lite 骨架，不是通用 BPM/消息平台；跨进程一致性需要 integration event + outbox，需要另行设计和补规则。
+- `DocumentationTest` 只检查 Javadoc 是否存在，不判断注释是否有信息量；文档可达性与映射覆盖也不能证明业务描述准确。这些仍由代码审阅和业务评审负责。

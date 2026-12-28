@@ -1,11 +1,45 @@
 # AGENTS.md
 
-这个项目是 Java 17+ + Spring Boot 4.2 的 DDD-lite 多模块骨架。动手前先读 [docs/architecture.md](docs/architecture.md)；跨上下文交互先读 [docs/interaction-patterns.md](docs/interaction-patterns.md)。
+这个项目是 Java 17+ + Spring Boot 4.2 的 DDD-lite 多模块骨架。**本文件是唯一入口**：先读完本文件，再按任务读下面的文档。约束词：**MUST（必须）** 违反即缺陷；**SHOULD（应当）** 是默认做法，偏离要写理由；**MAY（可以）** 可选。
+
+## 开始任何任务前（MUST）
+
+1. 读本文件，再读 [README.md](README.md)；任何代码或规则改动前读 [docs/architecture.md](docs/architecture.md)。
+2. 用下面的文档地图按任务补读；按 [docs/change-playbooks.md](docs/change-playbooks.md) 对应 P 编号执行，完成判据以 playbook + [docs/coding-guide.md](docs/coding-guide.md) 的 DoD 为准。
+3. 改业务前 **MUST** 读 [docs/business-code-map.md](docs/business-code-map.md) 的对应上下文、规则和用例路径，并先读相关源码与测试；不要只凭类名猜。
+4. 产品规则、对外契约、数据保留、安全或跨进程架构不明确 → 问用户；技术实现沿用仓库已有模式，不新增框架/中间件。
+
+## 文档地图（MUST 按触发条件读、按触发条件更新）
+
+| 文档 | 回答什么 | 什么时候 MUST 读 | 什么时候 MUST 更新 |
+|---|---|---|---|
+| [README.md](README.md) | 项目总览、启动/验证命令、接口示例、测试布局 | 首次进入；命令或对外入口不确定时 | 模块/入口/命令/约束表变化时 |
+| [docs/architecture.md](docs/architecture.md) | 可执行规则、包角色、依赖方向、质量门 | **任何代码或规则改动前** | 规则、包角色、质量阈值、检查方式变化时 |
+| [docs/coding-guide.md](docs/coding-guide.md) | 每层怎么写、命名、注释、测试与完成判据 | **写或改任何 main/test 代码前** | 编码约定或代码模板中的模式变化时 |
+| [docs/change-playbooks.md](docs/change-playbooks.md) | 修改业务、加用例、加上下文、加表、加模块、改规则的分步作业与完成判据 | **接到任何变更任务、动手前** | 新增或改变一类变更流程时 |
+| [docs/interaction-patterns.md](docs/interaction-patterns.md) | Gateway / 编排 / 领域事件的选型与模板 | **新增或修改跨上下文调用、事件、workflow 前** | 交互模式、模板或失败语义变化时 |
+| [docs/business-code-map.md](docs/business-code-map.md) | 业务规则、领域模型、用例、表、测试在代码中的位置 | **改业务规则/用例/领域模型/API/表前** | **每次业务改动**；新增 domain 类型、AppService、Workflow 必须同步 |
+
+新增 `docs/*.md` **MUST** 在本表的文档地图直接链接并写明读写时机；否则 `DocumentationTest` 失败。文档里的路径、类名、规则编号和测试名是代码契约的一部分，代码变了 MUST 同步。
+
+## 任务路由
+
+| 任务 | 必读文档（地图之外） | 作业书 |
+|---|---|---|
+| 修改现有业务规则/用例 | business-code-map 对应章节、coding-guide 的 domain/app | P1 |
+| 在现有上下文新增用例 | coding-guide、business-code-map | P2 |
+| 新增/修改领域事件与订阅者 | interaction-patterns、coding-guide | P3 |
+| 新增业务上下文 | architecture、coding-guide、business-code-map、interaction-patterns | P4 |
+| 新增/修改表、列、Mapper | coding-guide、architecture、business-code-map | P5 |
+| 新增/修改跨上下文同步调用或 SDK | interaction-patterns、architecture、coding-guide | P6 |
+| 新增 Maven 模块 | architecture、根 POM、README；**先向用户确认** | P7 |
+| 改架构规则、质量阈值、CI | architecture、README、ArchitectureTest、模块 POM；**先向用户确认** | P8 |
+| 只改文档/注释 | coding-guide 注释约定、本文件文档地图 | P9 |
 
 ## 硬规矩
 
 1. 改完运行 `./mvnw clean verify`（Windows：`.\mvnw.cmd clean verify`）。必须绿；失败就改代码，**不要**改测试、删规则、加 `allowEmptyShould(true)`、跳过 Enforcer，或用 `-DskipTests` / `-Djacoco.skip` / `-Dpitest.skip` 绕过质量门。
-2. 不用 Lombok（`@Data`、`@Slf4j` 等都禁止）。值对象、DTO 用 Java `record`；实体用显式 getter/行为方法。
+2. 不用 Lombok（`@Data`、`@Slf4j` 等都禁止）。值对象、DTO 用 Java `record`；实体用显式 getter/行为方法，不提供 setter。
 3. 包角色就是约束：`kernel`、`domain.<ctx>`、`domain.<ctx>.event`、`app.<ctx>`、`app.workflow.<name>`、`infrastructure.<ctx>`、`infrastructure.integration.<name>`、`adapter`、`start`。根包只放唯一的 Spring Boot 入口。长流程用 `*Workflow`，短事务用例用 `*AppService`。
 4. 普通 `app.<ctx>` 不能依赖其他 app 上下文或其他 domain 上下文；只有 `app.workflow.<name>` 可以编排多个 app；它不能 import domain。
 5. 应用上下文需要跨上下文同步能力或第三方 SDK 时，只能在自己或 workflow 的 app 层定义端口，由 `infrastructure.integration.<name>` 实现并翻译。public 适配器必须实现 app 端口，不能 import domain；SDK 包要写入 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`。app/domain 不能出现 SDK 类型，MyBatis 只能在普通 infrastructure 实现，不能在 integration。
@@ -18,6 +52,8 @@
 12. 质量门不得擅自降低：JaCoCo 行覆盖 kernel ≥100%、domain/app ≥90%、infrastructure ≥85%、adapter ≥90%；PITest（domain/app）变异分数和测试覆盖均 ≥90%。确需调整阈值，必须由用户明确同意并同步改文档，不能用 skip 开关。
 13. 数据库 schema 只允许同上下文外键，禁止跨上下文外键；每张表必须在 `db/table-owners.properties` 中声明归属。`SchemaOwnershipTest` 失败时改设计或归属，不要删检测器；跨上下文关系仍用应用层 ID。
 14. 持久化固定使用 MyBatis + XML mapper，业务代码不用 `JdbcClient`、JPA/Hibernate 或其它 ORM。Mapper/Row 类型只留在 infrastructure，domain 只看到 `*Repository` 端口；`mybatis.mapper-locations=classpath:mapper/*.xml` 必须保留。
+15. 关键注释是代码契约：domain/app 每个顶层类型、domain/app 端口方法、`*AppService`/`*Workflow`/`*Controller`/`*EventListener` 的 public 方法、domain 中含分支/校验/状态变化的 public 方法 **MUST** 有非空 Javadoc；Javadoc 写约束、事务/失败语义，不复述签名；已知限制用 `// shortcut: <限制>, <何时升级>`。`DocumentationTest` 检查 Javadoc 存在性，内容质量由审阅负责。
+16. 改业务 MUST 同步 [docs/business-code-map.md](docs/business-code-map.md)；新增 `docs/*.md` MUST 从本文件文档地图直接可达；新 domain 类型、AppService、Workflow 不写入映射会让 `DocumentationTest` 失败。改规则/阈值 MUST 同步 architecture.md、README 和本文受影响条目。
 
 ## 分层速查
 
@@ -29,15 +65,13 @@
 - `app.workflow.checkout`：`CheckoutAppService`（短事务）、`CheckoutInspectionWorkflow`（非事务只读长流程示例）、`InventoryGateway` 端口、`CheckoutCommand` / `CheckoutView` / `StockAvailability` / `ReservationSnapshot`。
 - `infrastructure.order|inventory`：`MyBatisOrderRepository` / `MyBatisStockRepository` / `MyBatisStockReservationRepository` + `*Mapper` + Row + `mapper/*.xml`；`infrastructure.integration.checkout`：`InventoryGatewayAdapter`；`db/schema.sql`、`db/data.sql`、`db/table-owners.properties`。
 - `adapter.checkout`：`CheckoutController`；`adapter.order`：`OrderController`（只读）；`adapter.common`：`ApiExceptionHandler`。
-- `start`：`ArchetypeApplication`（根包唯一入口）、`application.yaml`、`ArchitectureTest`、`CheckoutFlowTest`。
+- `start`：`ArchetypeApplication`（根包唯一入口）、`application.yaml`、`ArchitectureTest`、`DocumentationTest`、`CheckoutFlowTest`。
 
-## 加一个用例的固定套路
+## 完成前（MUST）
 
-1. 先在 domain 里加不变量/行为/端口；2. 在 app 里加或改 `*AppService`（Command → View，`@Transactional` 只在这层的 public 方法）；3. infrastructure 用 MyBatis XML mapper 实现端口（新表同步 `table-owners.properties`）；4. adapter 加入口与响应；5. 补同层测试；6. `./mvnw clean verify`。需要跨事务的长流程时，在 `app.workflow.<name>` 加 `*Workflow`，不要把它叫成 `*AppService`。
-
-跨上下文时先选模板：Gateway（同步调一个上下文，调用方定义端口）/ 编排（`app.workflow.<name>` 串用例）/ 领域事件（`domain.<ctx>.event` 发布事实）。包角色会强制这些边界；不要通过新增业务特判来绕开。
-
-测试命名：`*Test`（Surefire 默认会跑；跨层集成测试也一样命名）。不要用 `*IT`，否则默认 `mvn test` 不跑它。
+- 代码、测试、文档在同一个改动里：业务规则 → business-code-map；新用例 → 测试 + 映射；新上下文 → P4 全部包与映射章节；新文档 → AGENTS 文档地图。
+- 补/改同层测试并运行 `./mvnw clean verify`；不要用跳过参数。
+- 向用户报告：改了什么、验证了什么、仍跳过/未验证什么。
 
 ## 边界（不要擅自加）
 
@@ -45,4 +79,4 @@
 
 ## 本地强制与远端限制
 
-本地 `mvn clean verify` 已包含测试、架构规则、JaCoCo、PITest、表归属/外键检查和 Enforcer，但它仍是开发反馈：可以删测试、改 POM、改阈值或用 skip 参数绕过。要成为不可绕过的合入闸门，远端还要配置分支保护、required check（CI 的 verify）和 CODEOWNERS 保护 `ArchitectureTest`、SDK allowlist、表归属清单、模块 POM、CI 配置。仅在文档里写“必须遵守”不构成强制。
+本地 `mvn clean verify` 已包含测试、架构规则、文档/注释检查、JaCoCo、PITest、表归属/外键检查和 Enforcer，但它仍是开发反馈：可以删测试、改 POM、改阈值或用 skip 参数绕过。要成为不可绕过的合入闸门，远端还要配置分支保护、required check（CI 的 verify）和 CODEOWNERS 保护 `ArchitectureTest`、`DocumentationTest`、SDK allowlist、表归属清单、模块 POM、CI 配置。仅在文档里写“必须遵守”不构成强制。

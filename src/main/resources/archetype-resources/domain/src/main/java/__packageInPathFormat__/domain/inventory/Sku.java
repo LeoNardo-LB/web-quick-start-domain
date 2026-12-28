@@ -2,6 +2,7 @@ package ${package}.domain.inventory;
 
 import ${package}.kernel.DomainException;
 
+/** SKU 标识：非空、去空白后最多 64 个字符。 */
 public record Sku(String value) {
 
     public Sku {

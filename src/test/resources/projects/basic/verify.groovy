@@ -11,3 +11,7 @@ assert new File(context.projectDir, 'infrastructure/src/main/java/com/example/de
 assert !new File(context.projectDir, 'infrastructure/src/main/java/com/example/demo/infrastructure/order/JdbcOrderRepository.java').exists()
 assert new File(context.projectDir, 'start/src/test/resources/architecture/integration-sdk-allowlist.txt').exists()
 assert new File(context.projectDir, 'infrastructure/src/main/resources/db/table-owners.properties').exists()
+assert new File(context.projectDir, 'docs/coding-guide.md').exists()
+assert new File(context.projectDir, 'docs/change-playbooks.md').exists()
+assert new File(context.projectDir, 'docs/business-code-map.md').exists()
+assert new File(context.projectDir, 'start/src/test/java/com/example/demo/DocumentationTest.java').exists()

@@ -19,11 +19,13 @@ public class InventoryOrderEventListener {
         this.inventoryAppService = inventoryAppService;
     }
 
+    /** 收到 OrderPaid：确认对应预占；异常会沿同步事件传播并回滚发布方事务。 */
     @EventListener
     public void on(OrderPaid event) {
         inventoryAppService.confirm(event.orderId());
     }
 
+    /** 收到 OrderCancelled：释放对应预占；异常会沿同步事件传播并回滚发布方事务。 */
     @EventListener
     public void on(OrderCancelled event) {
         inventoryAppService.release(event.orderId());
