@@ -18,15 +18,18 @@ public final class StockReservation {
         this.status = Objects.requireNonNull(status, "status");
     }
 
+    /** 创建 RESERVED 预占。 */
     public static StockReservation reserve(OrderRef orderRef, Sku sku, Quantity quantity) {
         return new StockReservation(orderRef, sku, quantity, ReservationStatus.RESERVED);
     }
 
+    /** 从持久化数据重建预占。 */
     public static StockReservation restore(
             OrderRef orderRef, Sku sku, Quantity quantity, ReservationStatus status) {
         return new StockReservation(orderRef, sku, quantity, status);
     }
 
+    /** 确认预占：只允许从 RESERVED 迁移到 CONFIRMED。 */
     public void confirm() {
         if (status != ReservationStatus.RESERVED) {
             throw new DomainException("reservation cannot be confirmed in status " + status);
@@ -34,6 +37,7 @@ public final class StockReservation {
         status = ReservationStatus.CONFIRMED;
     }
 
+    /** 释放预占：只允许从 RESERVED 迁移到 RELEASED。 */
     public void release() {
         if (status != ReservationStatus.RESERVED) {
             throw new DomainException("reservation cannot be released in status " + status);

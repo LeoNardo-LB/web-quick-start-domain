@@ -1,16 +1,18 @@
-# ${artifactId}
+# 项目根文档（DDD-lite 多模块骨架）
 
 > 一个 Java 17+ + Spring Boot 4.2 的 DDD-lite Maven 多模块脚手架。
 > 重点不是把类名叫 AggregateRoot / ValueObject，而是**让不合法依赖、事务位置和未检查的类真的会让构建失败**。
 
 当前示例用 Order × Inventory 展示三个跨上下文模板：**Gateway + ACL、应用层编排、领域事件**；持久化通过 **MyBatis XML mapper**；架构规则本身只认“层 + 角色 + 上下文”的包约定，不认订单或库存这些业务名。
 
+> **AI / 新接手者**：先读 [AGENTS.md](AGENTS.md)（唯一入口：文档地图、MUST 阅读触发、任务路由）。改业务前读 [docs/business-code-map.md](docs/business-code-map.md)；写代码前读 [docs/coding-guide.md](docs/coding-guide.md)；动手按 [docs/change-playbooks.md](docs/change-playbooks.md) 的 P 编号执行。
+
 ## 快速开始
 
 要求：**JDK 17–27**、**Maven 3.9+**。仓库自带 `mvnw`（首次会下载 Maven 3.10.2），也可以使用本机 Maven。
 
 ```bash
-./mvnw clean verify     # 90 个测试 + 17 条 ArchUnit + Enforcer + JaCoCo + PITest
+./mvnw clean verify     # 测试 + 17 条 ArchUnit + Enforcer + JaCoCo + PITest + 文档/注释检查
 ./mvnw clean install    # 同样跑完所有闸门后再安装模块
 ./mvnw -pl start spring-boot:run
 ```
@@ -37,7 +39,7 @@ curl -s http://localhost:8080/api/orders/<orderId>          # 只读
 
 ## 包与角色（规则只认这些）
 
-根包是 `${package}`。每个层下面的第一段是上下文，例如 `domain.order`、`app.inventory`；不是类名或框架名。
+根包是项目的主 Java 包（即入口类所在包）。每个层下面的第一段是上下文，例如 `domain.order`、`app.inventory`；不是类名或框架名。
 
 | 包 | 角色 | 允许依赖 |
 |---|---|---|
@@ -94,6 +96,7 @@ flowchart TB
 | domain/app 的变异分数 ≥90%，被变异类的行覆盖 ≥90% | 两个模块 POM 的 `pitest-maven` + `pitest-junit5-plugin`（`verify` 阶段） |
 | 数据库只允许同上下文外键；表归属写在 `db/table-owners.properties`；跨上下文外键失败 | `SchemaOwnershipTest` 在 H2 与 SQLite 上加载 `db/schema.sql`，用 `DatabaseMetaData` 检查表归属与 `getImportedKeys`；样例覆盖跨上下文拒绝、同上下文允许 |
 | 不允许“空规则通过” | 无 `allowEmptyShould(true)`；每个规则对象都有真实目标，导入断言要求精确覆盖 |
+| 文档从 `AGENTS.md` 可达；业务映射覆盖全部 domain 类型、AppService、Workflow；关键 Javadoc 存在 | `DocumentationTest`：Markdown 链接/可达性、`docs/business-code-map.md` 覆盖、javac AST 检查 Javadoc；Javadoc 内容质量仍由审阅负责 |
 
 为什么导入采用“扫 `target/classes` 再 `importPaths`”，而不是 `importPackages`：Archetype 的 integration test 会把生成项目放在外层的 `target/test-classes` 下，且模块依赖可能以 JAR 出现在测试类路径；前一种做法不依赖 classpath 解析，也不受这个路径影响。
 
@@ -154,25 +157,28 @@ start/                ArchetypeApplication、application.yaml、ArchitectureTest
 
 ## 测试
 
-| 层 | 测试 | 数量 |
-|---|---|---|
-| kernel | DomainExceptionTest | 1 |
-| domain | OrderTest、MoneyTest、StockTest、StockReservationTest | 25 |
-| app | OrderAppServiceTest、InventoryAppServiceTest、CheckoutAppServiceTest | 19 |
-| infrastructure | MyBatisOrderRepositoryTest、MyBatisInventoryRepositoryTest、SchemaOwnershipTest | 13 |
-| adapter | OrderControllerTest、CheckoutControllerTest | 9 |
-| start | CheckoutFlowTest（6）+ ArchitectureTest（17） | 23 |
+| 层 | 测试与职责 |
+|---|---|
+| kernel | `DomainExceptionTest` |
+| domain | `OrderTest`、`MoneyTest`、`StockTest`、`StockReservationTest`（不变量与状态迁移） |
+| app | `OrderAppServiceTest`、`InventoryAppServiceTest`、`CheckoutAppServiceTest`（fake 仓储/事件） |
+| infrastructure | `MyBatisOrderRepositoryTest`、`MyBatisInventoryRepositoryTest`（真实 XML/H2）、`SchemaOwnershipTest`（H2 与 SQLite 表归属/外键） |
+| adapter | `OrderControllerTest`、`CheckoutControllerTest`（MockMvc 状态码/JSON） |
+| start | `CheckoutFlowTest`（全链路）、`ArchitectureTest`（17 条结构规则）、`DocumentationTest`（文档与注释） |
 
-合计 **90**。`mvn verify` 之前先 `clean`，避免删除/移动源文件后的历史 class 留在 `target/classes`。
+测试数量随业务代码演进，**以每次 `verify` 输出和 `<module>/target/surefire-reports` 为准，不要在本文档维护会过期的数字**。`mvn verify` 之前先 `clean`，避免删除/移动源文件后的历史 class 留在 `target/classes`。
 
 ## 加用例 / 加上下文
+
+> 完整分步、触发时必读文档、完成判据和失败处理见 [docs/change-playbooks.md](docs/change-playbooks.md)；以下是速查，不是替代。
 
 1. 不变量、状态迁移、端口放 `domain.<ctx>`；`@Transactional` 只加在 `app.*` / `app.workflow.*` 中 `*AppService` 的 public 实例方法上。
 2. 普通 `app.<ctx>` 只调用自己上下文；要串多个上下文，新建 `app.workflow.<name>` 的类并让它只依赖 app DTO/服务。短事务用 `*AppService`；长流程/AI 调用用 `*Workflow`（非事务，不叫 `*AppService`）。
 3. 需要同步调用另一个上下文或第三方 SDK：在调用方 app（通常是 workflow）定义端口，在 `infrastructure.integration.<name>` 实现并翻译；public 实现类必须实现 app 端口，SDK 包还要写入 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`，app/domain 不得 import SDK 类型。
 4. 需要发布事实：在 `domain.<ctx>.event` 建 public record，只放 String/基本类型；订阅方放 `app.<ctx>`。
 5. 持久化只写 MyBatis XML mapper：新表用 mapper XML，不写 `JdbcClient`；新表/迁移表必须同步 `db/table-owners.properties`，同上下文外键允许、跨上下文外键不能通过。
-6. 不要为新上下文改 `ArchitectureTest` 的业务名单；包角色正确就会自动被检查。修改规则本身需要同步修改本文档的约束表。
+6. 写/改关键类型和方法时补 Javadoc（见 [docs/coding-guide.md](docs/coding-guide.md) 的注释约定）；业务类型、规则或流程变化同步 [docs/business-code-map.md](docs/business-code-map.md)。
+7. 不要为新上下文改 `ArchitectureTest` 的业务名单；包角色正确就会自动被检查。修改规则本身需要同步修改本文档的约束表与 [docs/architecture.md](docs/architecture.md)。
 
 ## 明确不做 / 留白
 
@@ -187,6 +193,7 @@ start/                ArchetypeApplication、application.yaml、ArchitectureTest
 - 数据库允许**同上下文**外键，禁止跨上下文外键；表归属由 `db/table-owners.properties` 声明（当前 `stock_reservation.sku → stock.sku` 是库存上下文内的外键）。跨上下文的关联仍只通过 ID 在应用层维护。
 - PITest 不覆盖 `infrastructure` / `adapter` / `start`；这些层只有行覆盖或端到端测试。
 - 集成层 SDK 白名单只控制 import 边界；SDK 的运行时配置/凭据管理不在骨架内，迁移 LangChain4j 时再补端口与体检。
+- `DocumentationTest` 只能检查 Javadoc/文档是否存在、可达、业务映射是否覆盖；注释是否有信息量、业务文档是否准确，仍由代码审阅与业务评审负责。
 - **规则挡代码，不挡人绕过流程**：删测试、改 `ArchitectureTest`、改模块 POM 仍可能绕过本地检查。要成为强制闸门，必须把 CI 的 verify 设为分支保护的 required check，并对这些文件启用 CODEOWNERS 审阅；本仓库不能替你证明远端设置。
 
-详细规则说明见 [docs/architecture.md](docs/architecture.md)；跨模块交互见 [docs/interaction-patterns.md](docs/interaction-patterns.md)。
+文档入口与 MUST 阅读触发以 [AGENTS.md](AGENTS.md) 为准；规则说明见 [docs/architecture.md](docs/architecture.md)，代码写法见 [docs/coding-guide.md](docs/coding-guide.md)，任务步骤见 [docs/change-playbooks.md](docs/change-playbooks.md)，跨模块交互见 [docs/interaction-patterns.md](docs/interaction-patterns.md)，业务与代码映射见 [docs/business-code-map.md](docs/business-code-map.md)。

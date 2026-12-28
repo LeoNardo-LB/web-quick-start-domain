@@ -20,6 +20,7 @@ public class OrderController {
         this.orderAppService = orderAppService;
     }
 
+    /** 只读查询订单；非法 ID 400、不存在 404。 */
     @GetMapping("/{id}")
     public OrderResponse get(@PathVariable String id) {
         return OrderResponse.from(orderAppService.get(id));

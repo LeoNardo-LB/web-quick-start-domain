@@ -17,15 +17,16 @@
                 <include>.gitignore</include>
                 <include>.gitattributes</include>
                 <include>LICENSE</include>
+                <!-- Markdown is copied verbatim: Velocity would treat '##' headings as comments and strip them. -->
+                <include>README.md</include>
+                <include>AGENTS.md</include>
+                <include>docs/**</include>
             </includes>
         </fileSet>
         <fileSet filtered="true" packaged="false" encoding="UTF-8">
             <directory></directory>
             <includes>
                 <include>pom.xml</include>
-                <include>README.md</include>
-                <include>AGENTS.md</include>
-                <include>docs/**</include>
             </includes>
         </fileSet>
     </fileSets>

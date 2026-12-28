@@ -21,6 +21,7 @@ public final class Order {
         this.status = Objects.requireNonNull(status, "status");
     }
 
+    /** 创建 CREATED 订单；总金额必须为正。 */
     public static Order place(CustomerId customerId, Money total) {
         Objects.requireNonNull(customerId, "customerId");
         Objects.requireNonNull(total, "total");
@@ -35,6 +36,7 @@ public final class Order {
         return new Order(id, customerId, total, status);
     }
 
+    /** 支付：只允许从 CREATED 迁移到 PAID，否则抛 DomainException。 */
     public void pay() {
         if (status != OrderStatus.CREATED) {
             throw new DomainException("order cannot be paid in status " + status);
@@ -42,6 +44,7 @@ public final class Order {
         status = OrderStatus.PAID;
     }
 
+    /** 取消：只允许从 CREATED 迁移到 CANCELLED，否则抛 DomainException。 */
     public void cancel() {
         if (status != OrderStatus.CREATED) {
             throw new DomainException("order cannot be cancelled in status " + status);

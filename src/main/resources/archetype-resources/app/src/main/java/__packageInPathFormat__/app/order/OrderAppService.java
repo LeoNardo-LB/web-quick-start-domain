@@ -23,6 +23,7 @@ public class OrderAppService {
         this.events = events;
     }
 
+    /** 创建并保存订单；不发布事件。 */
     @Transactional
     public OrderView create(CreateOrderCommand command) {
         Order order = Order.place(
@@ -32,6 +33,7 @@ public class OrderAppService {
         return OrderView.from(order);
     }
 
+    /** 支付订单并发布 OrderPaid；订单不存在或状态非法时失败。 */
     @Transactional
     public OrderView pay(String orderId) {
         Order order = load(orderId);
@@ -41,6 +43,7 @@ public class OrderAppService {
         return OrderView.from(order);
     }
 
+    /** 取消订单并发布 OrderCancelled；订单不存在或状态非法时失败。 */
     @Transactional
     public OrderView cancel(String orderId) {
         Order order = load(orderId);
@@ -50,6 +53,7 @@ public class OrderAppService {
         return OrderView.from(order);
     }
 
+    /** 只读查询订单；不存在时抛 OrderNotFoundException。 */
     @Transactional(readOnly = true)
     public OrderView get(String orderId) {
         return OrderView.from(load(orderId));

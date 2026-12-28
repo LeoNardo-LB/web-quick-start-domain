@@ -19,14 +19,17 @@ public final class Stock {
         this.reserved = reserved;
     }
 
+    /** 创建初始库存；reserved 为 0。 */
     public static Stock of(Sku sku, int onHand) {
         return new Stock(sku, onHand, 0);
     }
 
+    /** 从持久化数据重建；校验 reserved 不超过 onHand。 */
     public static Stock restore(Sku sku, int onHand, int reserved) {
         return new Stock(sku, onHand, reserved);
     }
 
+    /** 预占库存；可用量不足时抛 DomainException，不改变状态。 */
     public void reserve(Quantity quantity) {
         int wanted = quantity.value();
         if (wanted > available()) {
@@ -36,6 +39,7 @@ public final class Stock {
         reserved += wanted;
     }
 
+    /** 确认预占：onHand 与 reserved 同时扣减；超过已预占量时失败。 */
     public void confirm(Quantity quantity) {
         int quantityValue = quantity.value();
         if (quantityValue > reserved) {
@@ -46,6 +50,7 @@ public final class Stock {
         onHand -= quantityValue;
     }
 
+    /** 释放预占：只减少 reserved；超过已预占量时失败。 */
     public void release(Quantity quantity) {
         int quantityValue = quantity.value();
         if (quantityValue > reserved) {

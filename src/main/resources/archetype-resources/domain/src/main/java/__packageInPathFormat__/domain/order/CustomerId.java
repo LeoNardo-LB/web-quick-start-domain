@@ -2,6 +2,7 @@ package ${package}.domain.order;
 
 import ${package}.kernel.DomainException;
 
+/** 客户标识：非空、去空白后最多 64 个字符。 */
 public record CustomerId(String value) {
 
     public CustomerId {

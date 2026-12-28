@@ -27,6 +27,7 @@ public class InventoryAppService {
         this.reservationRepository = reservationRepository;
     }
 
+    /** 预占库存并保存库存与预占两个聚合；同一订单重复预占或库存不足时失败。 */
     @Transactional
     public ReservationView reserve(ReserveStockCommand command) {
         OrderRef orderRef = new OrderRef(command.orderId());
@@ -45,6 +46,7 @@ public class InventoryAppService {
         return ReservationView.from(reservation);
     }
 
+    /** 确认预占：扣减库存并迁移预占状态；未知订单/非 RESERVED 状态失败。 */
     @Transactional
     public ReservationView confirm(String orderId) {
         StockReservation reservation = findReservation(new OrderRef(orderId));
@@ -56,6 +58,7 @@ public class InventoryAppService {
         return ReservationView.from(reservation);
     }
 
+    /** 释放预占：只减少 reserved；未知订单/非 RESERVED 状态失败。 */
     @Transactional
     public ReservationView release(String orderId) {
         StockReservation reservation = findReservation(new OrderRef(orderId));
@@ -67,11 +70,13 @@ public class InventoryAppService {
         return ReservationView.from(reservation);
     }
 
+    /** 只读查询预占快照；不存在时抛 DomainException。 */
     @Transactional(readOnly = true)
     public ReservationView getReservation(String orderId) {
         return ReservationView.from(findReservation(new OrderRef(orderId)));
     }
 
+    /** 只读查询库存视图；未知 SKU 时抛 DomainException。 */
     @Transactional(readOnly = true)
     public StockView getStock(String sku) {
         return StockView.from(findStock(new Sku(sku)));

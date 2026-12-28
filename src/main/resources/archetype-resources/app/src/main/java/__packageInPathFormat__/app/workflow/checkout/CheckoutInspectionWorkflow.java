@@ -20,6 +20,7 @@ public class CheckoutInspectionWorkflow {
         this.inventoryGateway = inventoryGateway;
     }
 
+    /** 先读订单再读预占快照；两步各自完成，不共享事务。 */
     public CheckoutView get(String orderId) {
         OrderView order = orderAppService.get(orderId);
         ReservationSnapshot reservation = inventoryGateway.findReservation(orderId);
