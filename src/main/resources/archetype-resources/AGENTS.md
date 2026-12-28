@@ -6,21 +6,22 @@
 
 1. 读本文件，再读 [README.md](README.md)；任何代码或规则改动前读 [docs/architecture.md](docs/architecture.md)。
 2. 用下面的文档地图按任务补读；按 [docs/change-playbooks.md](docs/change-playbooks.md) 对应 P 编号执行，完成判据以 playbook + [docs/coding-guide.md](docs/coding-guide.md) 的 DoD 为准。
-3. 改业务前 **MUST** 读 [docs/business-code-map.md](docs/business-code-map.md) 的对应上下文、规则和用例路径，并先读相关源码与测试；不要只凭类名猜。
+3. 改业务前 **MUST** 读文末“业务文档”区的 [docs/business/business-code-map.md](docs/business/business-code-map.md)（以及交互相关的 [docs/business/sample-interactions.md](docs/business/sample-interactions.md)）的对应规则、用例路径和测试，并先读相关源码；不要只凭类名猜。
 4. 产品规则、对外契约、数据保留、安全或跨进程架构不明确 → 问用户；技术实现沿用仓库已有模式，不新增框架/中间件。
 
-## 文档地图（MUST 按触发条件读、按触发条件更新）
+## 文档地图（架构 / 工程约束；业务无关）
 
 | 文档 | 回答什么 | 什么时候 MUST 读 | 什么时候 MUST 更新 |
 |---|---|---|---|
-| [README.md](README.md) | 项目总览、启动/验证命令、接口示例、测试布局 | 首次进入；命令或对外入口不确定时 | 模块/入口/命令/约束表变化时 |
-| [docs/architecture.md](docs/architecture.md) | 可执行规则、包角色、依赖方向、质量门 | **任何代码或规则改动前** | 规则、包角色、质量阈值、检查方式变化时 |
-| [docs/coding-guide.md](docs/coding-guide.md) | 每层怎么写、命名、注释、测试与完成判据 | **写或改任何 main/test 代码前** | 编码约定或代码模板中的模式变化时 |
-| [docs/change-playbooks.md](docs/change-playbooks.md) | 修改业务、加用例、加上下文、加表、加模块、改规则的分步作业与完成判据 | **接到任何变更任务、动手前** | 新增或改变一类变更流程时 |
-| [docs/interaction-patterns.md](docs/interaction-patterns.md) | Gateway / 编排 / 领域事件的选型与模板 | **新增或修改跨上下文调用、事件、workflow 前** | 交互模式、模板或失败语义变化时 |
-| [docs/business-code-map.md](docs/business-code-map.md) | 业务规则、领域模型、用例、表、测试在代码中的位置 | **改业务规则/用例/领域模型/API/表前** | **每次业务改动**；新增 domain 类型、AppService、Workflow 必须同步 |
+| [README.md](README.md) | 项目总览、构建/运行命令、文档分类导航 | 首次进入；命令不确定时 | 构建/运行方式、文档导航变化时 |
+| [docs/architecture.md](docs/architecture.md) | 可执行规则、包角色、依赖方向、数据库/SDK/事务约束、质量门 | **任何代码或规则改动前** | 规则、包角色、质量阈值、检查方式变化时 |
+| [docs/coding-guide.md](docs/coding-guide.md) | 每层怎么写、命名、注释、测试与完成判据（占位符示例） | **写或改任何 main/test 代码前** | 编码约定或代码模板中的模式变化时 |
+| [docs/change-playbooks.md](docs/change-playbooks.md) | 修改旧业务、加用例、加上下文、加表、加模块、改规则的分步作业与完成判据 | **接到任何变更任务、动手前** | 新增或改变一类变更流程时 |
+| [docs/interaction-patterns.md](docs/interaction-patterns.md) | Gateway / 编排 / 领域事件的业务无关选型、事务与失败语义 | **新增或修改跨上下文调用、事件、workflow 前** | 交互模式或失败语义变化时 |
 
-新增 `docs/*.md` **MUST** 在本表的文档地图直接链接并写明读写时机；否则 `DocumentationTest` 失败。文档里的路径、类名、规则编号和测试名是代码契约的一部分，代码变了 MUST 同步。
+**文档分类是硬约定**：`docs/` 顶层只放业务无关的架构/工程约束；具体业务规则、类型名、接口、表、流程和测试映射只放 `docs/business/`。架构/工程约束文档、`AGENTS.md`、`README.md` MUST 保持业务无关。业务文档（当前是模板示例）的入口见文末「业务文档」区。
+
+新增 `docs/*.md` **MUST** 放进正确分类并在本文件直接链接、写明读写时机；否则 `DocumentationTest` 失败。文档里的路径、类名、规则编号和测试名是代码契约的一部分，代码变了 MUST 同步。
 
 ## 任务路由
 
@@ -34,7 +35,7 @@
 | 新增/修改跨上下文同步调用或 SDK | interaction-patterns、architecture、coding-guide | P6 |
 | 新增 Maven 模块 | architecture、根 POM、README；**先向用户确认** | P7 |
 | 改架构规则、质量阈值、CI | architecture、README、ArchitectureTest、模块 POM；**先向用户确认** | P8 |
-| 只改文档/注释 | coding-guide 注释约定、本文件文档地图 | P9 |
+| 只改文档/注释 | coding-guide 注释约定、本文件文档分类 | P9 |
 
 ## 硬规矩
 
@@ -48,28 +49,30 @@
 8. `@Transactional` 只加在 `app.*` / `app.workflow.*` 的 `*AppService` 的 public 实例方法；所有 public 的 `*AppService` 方法都必须有它；全局禁止类级注解。AI/外部 SDK 的长流程放在 `*Workflow`（非事务），事务外调用外部端口，短数据库步骤仍调用 `*AppService`。
 9. `domain` 只依赖 JDK、kernel 和自己的 domain；禁止 JDBC、网络、文件、日志等 JDK 基础设施 API。
 10. 不新增无法自动验证的“规范”。能写成 Enforcer / ArchUnit / 测试的就写成检查；不能机器的，只能明确写“建议”，不要写成硬约束。
-11. 不要为新业务上下文往 `ArchitectureTest` 加 `order`、`inventory` 这类业务名单。规则是通用的，按包角色自动覆盖。
+11. 不要为新业务上下文往 `ArchitectureTest` 加具体业务名单（上下文名、聚合名等）。规则是通用的，按包角色自动覆盖。
 12. 质量门不得擅自降低：JaCoCo 行覆盖 kernel ≥100%、domain/app ≥90%、infrastructure ≥85%、adapter ≥90%；PITest（domain/app）变异分数和测试覆盖均 ≥90%。确需调整阈值，必须由用户明确同意并同步改文档，不能用 skip 开关。
 13. 数据库 schema 只允许同上下文外键，禁止跨上下文外键；每张表必须在 `db/table-owners.properties` 中声明归属。`SchemaOwnershipTest` 失败时改设计或归属，不要删检测器；跨上下文关系仍用应用层 ID。
 14. 持久化固定使用 MyBatis + XML mapper，业务代码不用 `JdbcClient`、JPA/Hibernate 或其它 ORM。Mapper/Row 类型只留在 infrastructure，domain 只看到 `*Repository` 端口；`mybatis.mapper-locations=classpath:mapper/*.xml` 必须保留。
 15. 关键注释是代码契约：domain/app 每个顶层类型、domain/app 端口方法、`*AppService`/`*Workflow`/`*Controller`/`*EventListener` 的 public 方法、domain 中含分支/校验/状态变化的 public 方法 **MUST** 有非空 Javadoc；Javadoc 写约束、事务/失败语义，不复述签名；已知限制用 `// shortcut: <限制>, <何时升级>`。`DocumentationTest` 检查 Javadoc 存在性，内容质量由审阅负责。
-16. 改业务 MUST 同步 [docs/business-code-map.md](docs/business-code-map.md)；新增 `docs/*.md` MUST 从本文件文档地图直接可达；新 domain 类型、AppService、Workflow 不写入映射会让 `DocumentationTest` 失败。改规则/阈值 MUST 同步 architecture.md、README 和本文受影响条目。
+16. 改业务 MUST 同步文末业务文档区的 `business-code-map`；新增业务 domain 类型、AppService、Workflow 不写入映射会让 `DocumentationTest` 失败。改规则/阈值 MUST 同步 architecture.md、README 和本文受影响条目。
+17. 文档分离是硬约定：业务文档只放 `docs/business/`；`docs/` 顶层的架构/工程约束文档、`AGENTS.md`、`README.md` 不得出现具体业务类型名或上下文名（`DocumentationTest` 检查）。替换业务时替换 `docs/business/` 与对应代码/测试；架构/工程约束文档不为换业务而改。
 
-## 分层速查
+## 模块角色速查（不绑定具体业务）
 
-- `kernel`：`DomainException`（最底层，无框架依赖）。
-- `domain.order`：`Order` 聚合、`OrderId` / `CustomerId` / `Money` / `OrderStatus`、`OrderRepository`、`event/OrderPaid`、`event/OrderCancelled`。
-- `domain.inventory`：`Stock`、`StockReservation`、`Sku` / `Quantity` / `OrderRef` / `ReservationStatus`、`StockRepository`、`StockReservationRepository`。
-- `app.order`：`OrderAppService`（create / pay / cancel / get，事务边界，pay/cancel 发布事件）、Command/View DTO、`OrderNotFoundException`。
-- `app.inventory`：`InventoryAppService`（reserve / confirm / release / getStock / getReservation）、`InventoryOrderEventListener`。
-- `app.workflow.checkout`：`CheckoutAppService`（短事务）、`CheckoutInspectionWorkflow`（非事务只读长流程示例）、`InventoryGateway` 端口、`CheckoutCommand` / `CheckoutView` / `StockAvailability` / `ReservationSnapshot`。
-- `infrastructure.order|inventory`：`MyBatisOrderRepository` / `MyBatisStockRepository` / `MyBatisStockReservationRepository` + `*Mapper` + Row + `mapper/*.xml`；`infrastructure.integration.checkout`：`InventoryGatewayAdapter`；`db/schema.sql`、`db/data.sql`、`db/table-owners.properties`。
-- `adapter.checkout`：`CheckoutController`；`adapter.order`：`OrderController`（只读）；`adapter.common`：`ApiExceptionHandler`。
-- `start`：`ArchetypeApplication`（根包唯一入口）、`application.yaml`、`ArchitectureTest`、`DocumentationTest`、`CheckoutFlowTest`。
+- `kernel`：最小共享内核，只放跨上下文、无框架依赖的基础类型。
+- `domain.<ctx>`：聚合、值对象、端口、领域事件契约；只依赖 JDK、kernel、同上下文 domain。
+- `app.<ctx>`：用例、Command/View DTO、事务边界；只依赖同上下文 app/domain。
+- `app.workflow.<name>`：跨上下文编排者；不 import domain，不能直接写业务不变量。
+- `infrastructure.<ctx>`：MyBatis 端口实现、Row/Mapper/XML、`db/schema.sql`、`db/table-owners.properties`。
+- `infrastructure.integration.<name>`：跨上下文 Gateway / 第三方 SDK 的 ACL 适配器。
+- `adapter`：HTTP 入站、请求/响应、错误映射；不 import domain/infrastructure。
+- `start`：唯一 Spring Boot 入口、配置、架构/文档闸门与端到端测试。
+
+当前示例业务的具体类、端口、表、API 与测试映射见文末业务文档区，不在本文件重复。
 
 ## 完成前（MUST）
 
-- 代码、测试、文档在同一个改动里：业务规则 → business-code-map；新用例 → 测试 + 映射；新上下文 → P4 全部包与映射章节；新文档 → AGENTS 文档地图。
+- 代码、测试、文档在同一个改动里：业务规则 → `docs/business/business-code-map.md`；新用例 → 测试 + 映射；新上下文 → P4 全部包与映射章节；新文档 → AGENTS 文档地图并放入正确分类。
 - 补/改同层测试并运行 `./mvnw clean verify`；不要用跳过参数。
 - 向用户报告：改了什么、验证了什么、仍跳过/未验证什么。
 
@@ -79,4 +82,15 @@
 
 ## 本地强制与远端限制
 
-本地 `mvn clean verify` 已包含测试、架构规则、文档/注释检查、JaCoCo、PITest、表归属/外键检查和 Enforcer，但它仍是开发反馈：可以删测试、改 POM、改阈值或用 skip 参数绕过。要成为不可绕过的合入闸门，远端还要配置分支保护、required check（CI 的 verify）和 CODEOWNERS 保护 `ArchitectureTest`、`DocumentationTest`、SDK allowlist、表归属清单、模块 POM、CI 配置。仅在文档里写“必须遵守”不构成强制。
+本地 `mvn clean verify` 已包含测试、架构规则、文档/注释/文档分离检查、JaCoCo、PITest、表归属/外键检查和 Enforcer，但它仍是开发反馈：可以删测试、改 POM、改阈值或用 skip 参数绕过。要成为不可绕过的合入闸门，远端还要配置分支保护、required check（CI 的 verify）和 CODEOWNERS 保护 `ArchitectureTest`、`DocumentationTest`、SDK allowlist、表归属清单、模块 POM、CI 配置。仅在文档里写“必须遵守”不构成强制。
+
+## 业务文档（模板示例；生成真实项目后 MUST 替换）
+
+当前内容为模板自带的示例业务。生成真实项目后 MUST 用真实业务文档替换以下两份文件的内容（文件名和本表链接保持不变；如增删或改名，必须同步本表，否则 `DocumentationTest` 会失败）：
+
+| 文档 | 回答什么 | 什么时候 MUST 读 | 什么时候 MUST 更新 |
+|---|---|---|---|
+| [docs/business/business-code-map.md](docs/business/business-code-map.md) | 示例业务规则、领域模型、用例、接口、数据表、测试和代码路径 | **改业务规则/用例/领域模型/API/表前** | **每次业务改动**；新增 domain 类型、AppService、Workflow 必须同步 |
+| [docs/business/sample-interactions.md](docs/business/sample-interactions.md) | 示例业务对 Gateway / 编排 / 领域事件三个交互模板的具体实现、时序与失败路径 | **改示例业务交互、Gateway/ACL、事件订阅或 workflow 前** | 交互实现/测试变化时 MUST 更新 |
+
+业务文档中允许出现具体业务类名、上下文名、接口与表；架构/工程约束文档、`AGENTS.md`、`README.md` 不得复制这些业务名字或规则。替换业务时只需替换业务文档与对应代码/测试，架构约束文档保持不变。

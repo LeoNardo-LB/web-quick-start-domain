@@ -1,6 +1,6 @@
 # 架构与可执行规则
 
-规则按**包角色**写，不按业务名写。新增一个领域上下文 `payment`、`shipping` 或 `billing` 时，不需要修改 `ArchitectureTest`；只要包名落在已声明的角色里，它就自动受保护。
+规则按**包角色**写，不按业务名写。新增一个领域上下文 `<ctx>` 时，不需要修改 `ArchitectureTest`；只要包名落在已声明的角色里，它就自动受保护。
 
 ## 包角色
 
@@ -100,7 +100,7 @@ ArchUnit 仍检查传递进入 classpath 的越权 import；Enforcer 只是把�
 
 ## 事务边界
 
-文档与注释也是可执行约束：`DocumentationTest` 检查所有 Markdown 从 `AGENTS.md` 可达、`docs/*.md` 被 AGENTS 文档地图直接链接、相对链接可解析、`business-code-map.md` 覆盖全部 domain 顶层类型/AppService/Workflow，以及关键类型和 public 方法的 Javadoc 是否存在。如何写见 [coding-guide.md](coding-guide.md)，按任务改见 [change-playbooks.md](change-playbooks.md)，业务映射见 [business-code-map.md](business-code-map.md)。
+文档与注释也是可执行约束：`DocumentationTest` 检查所有 Markdown 从 `AGENTS.md` 可达、每个 `docs/` 文件被 AGENTS 直接链接、相对链接可解析；`docs/` 顶层只允许业务无关的架构/工程文档，业务文档必须位于 `docs/business/`；架构/工程文档、`AGENTS.md`、`README.md` 不得出现当前业务类型名或上下文名；`docs/business/business-code-map.md` 覆盖全部 domain 顶层类型/AppService/Workflow；关键类型和 public 方法有 Javadoc。如何写见 [coding-guide.md](coding-guide.md)，按任务改见 [change-playbooks.md](change-playbooks.md)，业务映射见 [business/business-code-map.md](business/business-code-map.md)。
 
 当前全部 `@Transactional` 都在 app 的 public 实例方法上。规则要求：
 
@@ -111,16 +111,16 @@ ArchUnit 仍检查传递进入 classpath 的越权 import；Enforcer 只是把�
 
 Spring 的代理仍要求外部调用（自调用不会经过代理）；静态规则不能替代这一点，新用例要有集成测试覆盖。
 
-**长流程示例**：`app.workflow.checkout.CheckoutInspectionWorkflow` 没有 `@Transactional`，按顺序调用两个短用例/端口；每个被调用的 `*AppService` 自己开短事务。AI 会话的同一模式是：`*Workflow` → `*AppService` 写状态 → 事务外调用 `infrastructure.integration` 端口 → `*AppService` 写回。不要把这类类命名为 `*AppService`，否则事务规则会要求它带 `@Transactional`。
+**长流程模式**：`app.workflow.<name>.*Workflow` 没有 `@Transactional`，按顺序调用短用例/端口；每个被调用的 `*AppService` 自己开短事务。典型模式是：`*Workflow` → `*AppService` 写状态 → 事务外调用 `infrastructure.integration` 端口 → `*AppService` 写回。不要把这类类命名为 `*AppService`，否则事务规则会要求它带 `@Transactional`。模板示例业务中有一个只读长流程实例，具体入口见 [business/sample-interactions.md](business/sample-interactions.md)。
 
 ## 如何证明规则会拦
 
 可以在临时副本里做这些破坏；源仓库不要提交这些类：
 
-1. 新建 `domain.payment.Payment` 引用 `domain.order.OrderId`，再让 `domain.order` 引用 `Payment`：角色策略和上下文无环规则失败。
-2. 在 `app.order` 里 import `domain.inventory.Stock`：角色策略失败。
-3. 在 `adapter.order` 里直接 import `domain.order.Order`：adapter 白名单和角色策略失败。
-4. 新建 public 的 `app.order.*AppService` 方法但不加 `@Transactional`：事务规则失败。
+1. 新建 `domain.a.A` 引用 `domain.b.B`，再让 `domain.b` 引用 `A`：角色策略和上下文无环规则失败。
+2. 在 `app.a` 里 import `domain.b.B`：角色策略失败。
+3. 在 `adapter.a` 里直接 import `domain.a.A`：adapter 白名单和角色策略失败。
+4. 新建 public 的 `app.a.*AppService` 方法但不加 `@Transactional`：事务规则失败。
 5. 在 `domain` 模块的 `com.other` 包建类：导入精确断言失败。
 6. 在根包以外新增 `org.smm...` 下的业务类：导入精确断言 + 未声明角色失败。
 
@@ -146,7 +146,7 @@ Spring 的代理仍要求外部调用（自调用不会经过代理）；静态�
 
 - 覆盖率报告在 `<module>/target/site/jacoco/`，PITest 报告在 `<module>/target/pit-reports/`。
 - PITest 只覆盖 domain/app 两个核心模块；infrastructure/adapter 由行覆盖和 H2/MockMvc 行为测试负责。
-- 数据库：`SchemaOwnershipTest` 在 H2 与 SQLite 上加载 `db/schema.sql`，用 JDBC `DatabaseMetaData` 读取表与已导入外键；表归属由 `db/table-owners.properties` 声明。同上下文外键允许（当前库存内有 `stock_reservation.sku → stock.sku`），跨上下文外键失败；测试内还有跨/同上下文的样例外键验证检测器。
+- 数据库：`SchemaOwnershipTest` 在 H2 与 SQLite 上加载 `db/schema.sql`，用 JDBC `DatabaseMetaData` 读取表与已导入外键；表归属由 `db/table-owners.properties` 声明。同上下文外键允许，跨上下文外键失败；测试内还有跨/同上下文的样例外键验证检测器。当前示例业务的外键归属见 [business/business-code-map.md](business/business-code-map.md)。
 - `-DskipTests`、`-Dmaven.test.skip`、`-Djacoco.skip`、`-Dpitest.skip` 等本地跳过参数不能作为提交理由；CI 必须使用不带这些参数的 `clean verify`。
 
 ## 已知边界

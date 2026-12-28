@@ -1,5 +1,7 @@
 # AI 接手友好度审计与改进（2026-12-28）
 
+> 2026-12-28 后续：模板文档已拆分为 `docs/` 顶层架构/工程约束 + `docs/business/` 示例业务，并新增文档分类分离闸门；生成项目当前为 97 个测试、`DocumentationTest` 7 条。本文中的 96 个测试等数字是本文所记阶段的快照，最新状态见 [documentation-separation-2026-12-28.md](documentation-separation-2026-12-28.md)。
+
 > 审计对象：`web-quick-start-domain` 及其 Archetype 生成物。基线提交：`529ebec`。范围仅限本仓库；**没有修改 `interview-coach`**。
 
 ## 0. 结论
@@ -69,7 +71,7 @@
 
 改进前只有 README 的“代码地图”（按目录列类名）与 interaction-patterns 的交互模板，没有专门文档回答“业务规则落在哪个方法、改了会波及哪些用例/表/事件/测试”。
 
-现在新增 [business-code-map.md](../src/main/resources/archetype-resources/docs/business-code-map.md)：
+现在新增 [business-code-map.md](../src/main/resources/archetype-resources/docs/business/business-code-map.md)：
 
 - 业务全貌与术语表（Order、Money、Stock、StockReservation、OrderRef、可用量等）；
 - `## 上下文：order` / `## 上下文：inventory`：职责、不变量、代码地图、改动影响面；

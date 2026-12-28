@@ -22,6 +22,7 @@ import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -40,14 +41,18 @@ import org.w3c.dom.NodeList;
 
 /**
  * Executable documentation policy: every Markdown document is reachable from AGENTS.md,
- * relative links resolve, the business map covers the compiled domain/application
- * surface, and important public types and methods carry Javadoc. Presence is checked
- * here; the quality of the prose remains a review responsibility.
+ * relative links resolve, architecture docs stay business-agnostic and business docs live
+ * under docs/business, the business map covers the compiled domain/application surface,
+ * and important public types and methods carry Javadoc. Presence is checked here; the
+ * quality of the prose remains a review responsibility.
  */
 class DocumentationTest {
 
     private static final String BASE = DocumentationTest.class.getPackageName();
-    private static final String BUSINESS_MAP = "docs/business-code-map.md";
+    private static final String BUSINESS_MAP = "docs/business/business-code-map.md";
+    private static final String BUSINESS_DOCS_DIR = "docs/business/";
+    private static final Set<String> ARCHITECTURE_DOCS = Set.of(
+            "architecture.md", "coding-guide.md", "change-playbooks.md", "interaction-patterns.md");
     private static final Pattern MARKDOWN_LINK =
             Pattern.compile("!?\\[[^\\]]*\\]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)");
     private static final Pattern FENCED_CODE = Pattern.compile("(?s)```.*?```|~~~.*?~~~");
@@ -159,6 +164,51 @@ class DocumentationTest {
             }
         }
         assertThat(missing).as("business-code-map must cover the domain and application surface").isEmpty();
+    }
+
+    @Test
+    void architectureAndBusinessDocumentationStaySeparated() throws Exception {
+        Path root = reactorRoot();
+        List<String> problems = new ArrayList<>();
+        for (Path document : markdownFiles(root)) {
+            String relative = root.relativize(document).toString().replace('\\', '/');
+            if (!relative.startsWith("docs/")) {
+                continue;
+            }
+            if (relative.startsWith(BUSINESS_DOCS_DIR)) {
+                continue;
+            }
+            if (!ARCHITECTURE_DOCS.contains(relative.substring("docs/".length()))) {
+                problems.add(relative + " must live under " + BUSINESS_DOCS_DIR
+                        + " or be one of the top-level architecture docs " + ARCHITECTURE_DOCS);
+            }
+        }
+        for (String name : ARCHITECTURE_DOCS) {
+            Path document = root.resolve("docs").resolve(name);
+            if (!Files.isRegularFile(document)) {
+                problems.add("missing architecture document docs/" + name);
+            }
+        }
+        Set<String> businessNames = businessNames(root);
+        List<Path> checkedDocuments = new ArrayList<>();
+        for (String name : ARCHITECTURE_DOCS) {
+            checkedDocuments.add(root.resolve("docs").resolve(name));
+        }
+        checkedDocuments.add(root.resolve("AGENTS.md"));
+        checkedDocuments.add(root.resolve("README.md"));
+        for (Path document : checkedDocuments) {
+            if (!Files.isRegularFile(document)) {
+                continue;
+            }
+            String content = read(document);
+            for (String name : businessNames) {
+                if (mentions(content, name)) {
+                    problems.add(root.relativize(document).toString().replace('\\', '/')
+                            + " must stay business-agnostic but mentions '" + name + "'");
+                }
+            }
+        }
+        assertThat(problems).as("architecture docs and business docs must stay separated").isEmpty();
     }
 
     @Test
@@ -354,6 +404,42 @@ class DocumentationTest {
         return Pattern.compile("(?<![A-Za-z0-9_])" + Pattern.quote(typeName) + "(?![A-Za-z0-9_])")
                 .matcher(document)
                 .find();
+    }
+
+    private static Set<String> businessNames(Path root) throws Exception {
+        Set<String> names = new TreeSet<>();
+        Path packageRoot = root.resolve("domain/src/main/java").resolve(BASE.replace('.', '/'));
+        Path domainRoot = packageRoot.resolve("domain");
+        for (Path context : childDirectories(domainRoot)) {
+            names.add(context.getFileName().toString());
+            try (Stream<Path> files = Files.walk(context)) {
+                files.filter(path -> path.toString().endsWith(".java"))
+                        .filter(path -> !path.getFileName().toString().equals("package-info.java"))
+                        .forEach(path -> names.add(path.getFileName().toString().replace(".java", "")));
+            }
+        }
+        Path appRoot = packageRoot.resolve("app");
+        if (Files.isDirectory(appRoot)) {
+            try (Stream<Path> files = Files.walk(appRoot)) {
+                files.filter(path -> path.toString().endsWith(".java"))
+                        .filter(path -> !path.getFileName().toString().equals("package-info.java"))
+                        .forEach(path -> names.add(path.getFileName().toString().replace(".java", "")));
+            }
+            for (Path workflow : childDirectories(appRoot.resolve("workflow"))) {
+                names.add(workflow.getFileName().toString());
+            }
+        }
+        Path tableOwners = root.resolve("infrastructure/src/main/resources/db/table-owners.properties");
+        if (Files.isRegularFile(tableOwners)) {
+            for (String line : Files.readAllLines(tableOwners, StandardCharsets.UTF_8)) {
+                String trimmed = line.trim();
+                int separator = trimmed.indexOf('=');
+                if (!trimmed.isEmpty() && !trimmed.startsWith("#") && separator > 0) {
+                    names.add(trimmed.substring(0, separator).trim());
+                }
+            }
+        }
+        return names;
     }
 
     private static List<Path> childDirectories(Path directory) throws Exception {
