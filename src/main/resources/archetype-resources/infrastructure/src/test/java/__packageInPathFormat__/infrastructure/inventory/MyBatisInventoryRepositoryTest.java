@@ -2,42 +2,35 @@ package ${package}.infrastructure.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.util.UUID;
-import org.h2.jdbcx.JdbcDataSource;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mybatis.spring.boot.test.autoconfigure.MybatisTest;
 import ${package}.domain.inventory.OrderRef;
 import ${package}.domain.inventory.Quantity;
 import ${package}.domain.inventory.ReservationStatus;
 import ${package}.domain.inventory.Sku;
 import ${package}.domain.inventory.Stock;
+import ${package}.domain.inventory.StockRepository;
 import ${package}.domain.inventory.StockReservation;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
+import ${package}.domain.inventory.StockReservationRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.jdbc.Sql;
 
-class JdbcInventoryRepositoryTest {
+@MybatisTest
+@Import({MyBatisStockRepository.class, MyBatisStockReservationRepository.class})
+@TestPropertySource(properties = "mybatis.mapper-locations=classpath:mapper/*.xml")
+@Sql(scripts = "classpath:db/schema.sql")
+class MyBatisInventoryRepositoryTest {
 
     private static final Sku SKU = new Sku("SKU-1");
     private static final OrderRef ORDER = new OrderRef("order-1");
 
-    private JdbcStockRepository stockRepository;
-    private JdbcStockReservationRepository reservationRepository;
+    @Autowired
+    private StockRepository stockRepository;
 
-    @BeforeEach
-    void setUp() throws SQLException {
-        JdbcDataSource dataSource = new JdbcDataSource();
-        dataSource.setURL("jdbc:h2:mem:inventory_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1");
-        dataSource.setUser("sa");
-        try (Connection connection = dataSource.getConnection()) {
-            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/schema.sql"));
-        }
-        JdbcClient jdbc = JdbcClient.create(dataSource);
-        stockRepository = new JdbcStockRepository(jdbc);
-        reservationRepository = new JdbcStockReservationRepository(jdbc);
-    }
+    @Autowired
+    private StockReservationRepository reservationRepository;
 
     @Test
     void savesInsertsAndUpdatesStock() {
@@ -60,6 +53,7 @@ class JdbcInventoryRepositoryTest {
 
     @Test
     void savesInsertsAndUpdatesReservation() {
+        stockRepository.save(Stock.of(SKU, 10));
         reservationRepository.save(StockReservation.reserve(ORDER, SKU, new Quantity(2)));
         assertThat(reservationRepository.findByOrderRef(ORDER).orElseThrow().status())
                 .isEqualTo(ReservationStatus.RESERVED);

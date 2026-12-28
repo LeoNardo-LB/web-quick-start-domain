@@ -1,0 +1,5 @@
+# Third-party packages allowed ONLY inside infrastructure.integration.* classes.
+# One ArchUnit package pattern per line (use '..' for subpackages).
+# Adding an SDK dependency is still an explicit POM change; this file only grants the import boundary.
+dev.langchain4j..
+tools.jackson..

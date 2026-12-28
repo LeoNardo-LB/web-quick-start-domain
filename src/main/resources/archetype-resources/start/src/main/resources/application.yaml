@@ -13,5 +13,8 @@ spring:
       schema-locations: classpath:db/schema.sql
       data-locations: classpath:db/data.sql
 
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+
 server:
   port: 8080

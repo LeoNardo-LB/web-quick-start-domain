@@ -8,4 +8,7 @@
 /src/main/resources/archetype-resources/pom.xml @LeoNardo-LB
 /src/main/resources/archetype-resources/*/pom.xml @LeoNardo-LB
 /src/main/resources/archetype-resources/start/src/test/java/** @LeoNardo-LB
+/src/main/resources/archetype-resources/start/src/test/resources/architecture/integration-sdk-allowlist.txt @LeoNardo-LB
+/src/main/resources/archetype-resources/infrastructure/src/main/resources/db/** @LeoNardo-LB
+/src/main/resources/archetype-resources/infrastructure/src/main/resources/mapper/** @LeoNardo-LB
 /src/test/resources/projects/** @LeoNardo-LB
