@@ -96,7 +96,7 @@
 1. 先判断是否真的需要同步调用：只是某个上下文状态变化后的副作用 → 优先 P3 事件；需要在一个用例里按顺序协调并统一回滚 → workflow + Gateway。不要把别的上下文的内部仓储直接注入。
 2. 在调用方 app 定义能力端口（如 `InventoryGateway`），方法用调用方语言；不要照搬对方全部 API。
 3. 在 `infrastructure.integration.<name>` 写 public `*Adapter implements <端口>`，调用对方 AppService，把对方 View 翻译成调用方 DTO；不 import domain，不 import MyBatis，不泄漏 SDK 类型。
-4. 引入第三方 SDK 时：显式加 POM 依赖，把 SDK 包写进 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`，只让 integration 适配器/同包 helper 使用；为翻译、错误、边界写单元测试。
+4. 引入第三方 SDK 时：显式加 POM 依赖，把 SDK 包写进 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`，只让 integration 适配器/同包 helper 使用；为翻译、错误、边界写单元测试。integration 如需读取 Spring 配置，白名单只允许 `org.springframework.beans.factory.annotation`（`@Value`）；不要顺手引入其它 Spring 包。
 5. 更新 business-code-map 的交互契约/流程路径、影响说明；若引入新交互模式，补 interaction-patterns.md 与对应测试。
 6. `mvnw clean verify`。
 

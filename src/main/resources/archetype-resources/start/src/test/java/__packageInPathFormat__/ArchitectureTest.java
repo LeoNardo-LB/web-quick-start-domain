@@ -396,9 +396,11 @@ class ArchitectureTest {
     }
 
     private static String[] integrationAllowedPackages() {
+        // @Value lets an integration adapter bind its own configuration without leaking SDK types.
         List<String> allowed = new ArrayList<>(List.of(
                 "java..", BASE + ".kernel..", BASE + ".app..",
-                BASE + ".infrastructure.integration..", "org.springframework.stereotype.."));
+                BASE + ".infrastructure.integration..", "org.springframework.stereotype..",
+                "org.springframework.beans.factory.annotation.."));
         allowed.addAll(integrationSdkPackages);
         return allowed.toArray(String[]::new);
     }

@@ -15,7 +15,7 @@
 | `app.<ctx>` | 用例、Command/View DTO、事务边界 | JDK、kernel、同上下文 app/domain、任意 domain event、有限的 Spring API |
 | `app.workflow.<name>` | 跨上下文编排；短事务 `*AppService` 或非事务 `*Workflow` | JDK、kernel、任意 app/event/workflow；**不能依赖任何 domain** |
 | `infrastructure.<ctx>` | 端口实现（MyBatis XML mapper） | JDK、kernel、同上下文 domain/app/infrastructure、Spring stereotype + MyBatis；禁止 JDBC/JPA |
-| `infrastructure.integration.<name>` | 调用方端口的 ACL / 第三方 SDK 适配 | JDK、kernel、任意 app、同包 helper、Spring stereotype、`integration-sdk-allowlist.txt` 中的包；public 类必须实现 app 端口；**不能依赖 domain、MyBatis** |
+| `infrastructure.integration.<name>` | 调用方端口的 ACL / 第三方 SDK 适配 | JDK、kernel、任意 app、同包 helper、Spring stereotype、`org.springframework.beans.factory.annotation`（仅 `@Value` 配置注入）、`integration-sdk-allowlist.txt` 中的包；public 类必须实现 app 端口；**不能依赖 domain、MyBatis** |
 | `adapter` | HTTP 入站、请求/响应、错误映射 | JDK、kernel、任意 app、adapter、Spring Web/HTTP/stereotype |
 | `start.<ctx>`（可选） | 额外装配 | JDK、kernel、adapter、infrastructure、start；不直接 import app/domain |
 
@@ -46,7 +46,7 @@ flowchart TB
 | `appDependsOnlyOnTheJdkKernelDomainAndApplicationSpringApis` | app 只允许 Spring context、stereotype、`transaction.annotation`；JDBC/Web/LangChain4j/Jackson 等会失败 |
 | `adapterDependsOnlyOnTheJdkKernelApplicationAdapterAndSpringWeb` | adapter 不能 import domain；Spring 仅 Web/HTTP/stereotype |
 | `infrastructureCoreDependsOnlyOnTheJdkAndDomainAndMyBatis` | 普通 infrastructure 只允许 Spring stereotype + MyBatis；禁止 JDBC/JPA |
-| `integrationAdaptersDependOnlyOnApplicationAndAllowlistedSdks` | integration 只允许 app、kernel、Spring stereotype 与 allowlist 中的第三方包；app/domain 包白名单仍禁止这些 SDK |
+| `integrationAdaptersDependOnlyOnApplicationAndAllowlistedSdks` | integration 只允许 app、kernel、Spring stereotype/`@Value` 与 allowlist 中的第三方包；app/domain 包白名单仍禁止这些 SDK |
 | `bootstrapClassDependsOnlyOnTheJdkSpringBootAndCompositionRoot` | 根包入口不能直接依赖 app/domain |
 | `applicationAndAdapterNeverDependOnInfrastructure` | 即使白名单调整，也不允许 app/adapter → infrastructure |
 | `dependenciesFollowTheLayerAndContextPolicy` | 核心规则：按角色/上下文逐条检查依赖；跨上下文、workflow 位置、integration 位置都在这里 |
@@ -67,7 +67,8 @@ flowchart TB
 
 ## 第三方 SDK 与 integration
 
-- `integration-sdk-allowlist.txt`（start 测试资源）列出只允许在 `infrastructure.integration` 出现的包；当前预置 `dev.langchain4j..`、`tools.jackson..`。SDK 依赖仍要显式写 POM。
+- `integration-sdk-allowlist.txt`（start 测试资源）列出只允许在 `infrastructure.integration` 出现的第三方包；当前预置 `dev.langchain4j..`、`tools.jackson..`。SDK 依赖仍要显式写 POM。
+- integration 的 Spring 白名单只有 stereotype 和 `org.springframework.beans.factory.annotation`（`@Value` 配置注入）；其它 Spring 包（例如 `Environment`）仍会被拒绝。
 - public 的 integration 类必须实现 app 端口；同包非 public helper 可以复用 SDK 类型。app/domain 的白名单没有这些包，因此 SDK 类型不会越过应用端口。
 - 新增 SDK = POM 依赖 + allowlist 条目 + 端口/适配器 + 测试；不要放宽 app/domain 的导入白名单。
 
