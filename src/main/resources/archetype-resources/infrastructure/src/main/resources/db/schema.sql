@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS stock (
 
 CREATE TABLE IF NOT EXISTS stock_reservation (
     order_id VARCHAR(36) PRIMARY KEY,
-    sku VARCHAR(64) NOT NULL,
+    sku VARCHAR(64) NOT NULL REFERENCES stock(sku),
     quantity INT NOT NULL CHECK (quantity > 0),
     status VARCHAR(16) NOT NULL CHECK (status IN ('RESERVED', 'CONFIRMED', 'RELEASED'))
 );

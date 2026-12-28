@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="${package}.infrastructure.inventory.StockMapper">
+
+    <resultMap id="stockRow" type="${package}.infrastructure.inventory.StockRow">
+        <id property="sku" column="sku"/>
+        <result property="onHand" column="on_hand"/>
+        <result property="reserved" column="reserved"/>
+    </resultMap>
+
+    <select id="selectById" resultMap="stockRow">
+        SELECT sku, on_hand, reserved
+        FROM stock
+        WHERE sku = #{sku}
+    </select>
+
+    <update id="update">
+        UPDATE stock
+        SET on_hand = #{onHand}, reserved = #{reserved}
+        WHERE sku = #{sku}
+    </update>
+
+    <insert id="insert">
+        INSERT INTO stock (sku, on_hand, reserved)
+        VALUES (#{sku}, #{onHand}, #{reserved})
+    </insert>
+</mapper>

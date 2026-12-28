@@ -21,6 +21,7 @@ class CheckoutAppServiceTest {
     private List<Object> events;
     private FakeInventoryGateway gateway;
     private CheckoutAppService service;
+    private CheckoutInspectionWorkflow workflow;
 
     @BeforeEach
     void setUp() {
@@ -28,6 +29,7 @@ class CheckoutAppServiceTest {
         OrderAppService orderAppService = new OrderAppService(new InMemoryOrderRepository(), events::add);
         gateway = new FakeInventoryGateway();
         service = new CheckoutAppService(orderAppService, gateway);
+        workflow = new CheckoutInspectionWorkflow(orderAppService, gateway);
     }
 
     @Test
@@ -68,12 +70,12 @@ class CheckoutAppServiceTest {
     }
 
     @Test
-    void getReadsOrderAndReservationWithoutPublishing() {
+    void inspectionWorkflowReadsOrderAndReservationWithoutPublishing() {
         CheckoutView created = service.checkout(new CheckoutCommand("customer-1", "SKU-1", 2,
                 new BigDecimal("100.00"), "CNY"));
         events.clear();
 
-        CheckoutView loaded = service.get(created.order().id());
+        CheckoutView loaded = workflow.get(created.order().id());
 
         assertThat(loaded.order().id()).isEqualTo(created.order().id());
         assertThat(loaded.reservation().status()).isEqualTo("RESERVED");

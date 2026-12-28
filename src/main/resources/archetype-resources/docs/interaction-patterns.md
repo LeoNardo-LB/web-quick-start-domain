@@ -156,6 +156,7 @@ sequenceDiagram
 `start` 模块的 `ArchitectureTest` 使用**通用包角色**策略（不列业务名）：
 - `domain.<ctx>` 彼此隔离，只能通过 `domain.<ctx>.event` 的 public record 事件契约；事件字段只放 String 等 JDK 类型。
 - 普通 `app.<ctx>` 不依赖其他 app/domain 上下文；只有 `app.workflow.<name>` 能编排多个 app，且它不能 import domain。
+- 非事务长流程用 `app.workflow.<name>.*Workflow`（示例 `CheckoutInspectionWorkflow`），每一步数据库状态走 `*AppService` 的短事务，外部 SDK 调用在事务外；SDK 只能出现在 `infrastructure.integration` 并写入 allowlist。
 - `infrastructure.integration.<name>` 是唯一允许同步跨上下文调用的适配层，必须实现 app 端口；普通 `infrastructure.<ctx>` 只能碰自己的上下文。
 - adapter 不能 import domain/infrastructure。
 - 所有模块的 main class 精确导入；无 `allowEmptyShould`；模块图与 context 图无环。
@@ -169,7 +170,7 @@ sequenceDiagram
 - `cancelPublishesOrderCancelledAndListenerReleasesReservation`
 - `listenerFailureRollsBackOrderPayment`
 
-单元测试：`StockTest` / `StockReservationTest`（domain）；`InventoryAppServiceTest`（库存用例）；`OrderAppServiceTest`（事件只在该发时发）；`CheckoutAppServiceTest`（编排顺序/事件/availability）；`JdbcInventoryRepositoryTest`（H2 仓储）；`CheckoutControllerTest`（HTTP 状态与 JSON）。
+单元测试：`StockTest` / `StockReservationTest`（domain）；`InventoryAppServiceTest`（库存用例）；`OrderAppServiceTest`（事件只在该发时发）；`CheckoutAppServiceTest`（编排顺序/事件/availability）；`MyBatisInventoryRepositoryTest`（MyBatis + H2）；`CheckoutControllerTest`（HTTP 状态与 JSON）。
 
 ## 6. 参考
 

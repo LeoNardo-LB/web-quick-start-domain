@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ${package}.adapter.common.ApiExceptionHandler;
 import ${package}.app.workflow.checkout.CheckoutAppService;
+import ${package}.app.workflow.checkout.CheckoutInspectionWorkflow;
 import ${package}.app.workflow.checkout.InventoryGateway;
 import ${package}.app.workflow.checkout.ReservationSnapshot;
 import ${package}.app.workflow.checkout.StockAvailability;
@@ -36,8 +37,12 @@ class CheckoutControllerTest {
     @BeforeEach
     void setUp() {
         OrderAppService orderAppService = new OrderAppService(new InMemoryOrderRepository(), event -> { });
-        CheckoutAppService checkoutAppService = new CheckoutAppService(orderAppService, new FakeInventoryGateway());
-        mockMvc = MockMvcBuilders.standaloneSetup(new CheckoutController(checkoutAppService))
+        FakeInventoryGateway gateway = new FakeInventoryGateway();
+        CheckoutAppService checkoutAppService = new CheckoutAppService(orderAppService, gateway);
+        CheckoutInspectionWorkflow checkoutInspectionWorkflow =
+                new CheckoutInspectionWorkflow(orderAppService, gateway);
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                        new CheckoutController(checkoutAppService, checkoutInspectionWorkflow))
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
     }

@@ -23,7 +23,7 @@ import ${package}.app.order.OrderAppService;
 import ${package}.app.order.OrderView;
 
 /**
- * Full-stack (HTTP -> Spring -> domain -> JDBC/H2) coverage for the three
+ * Full-stack (HTTP -> Spring -> domain -> MyBatis/H2) coverage for the three
  * interaction templates: gateway availability, orchestration, and domain events.
  */
 @SpringBootTest

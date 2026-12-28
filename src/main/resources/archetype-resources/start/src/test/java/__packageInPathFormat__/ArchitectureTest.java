@@ -15,7 +15,11 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -47,9 +51,11 @@ class ArchitectureTest {
     private static final String BASE = ArchitectureTest.class.getPackageName();
 
     private static JavaClasses imported;
+    private static List<String> integrationSdkPackages;
 
     @BeforeAll
     static void importClasses() throws Exception {
+        integrationSdkPackages = loadIntegrationSdkPackages();
         imported = new ClassFileImporter().importPaths(reactorClassDirectories());
 
         // ArchUnit only logs WARN for unreadable class files; require an exact match with
@@ -110,12 +116,20 @@ class ArchitectureTest {
     }
 
     @Test
-    void infrastructureDependsOnlyOnTheJdkKernelDomainApplicationInfrastructureAndSpringJdbc() {
-        classes().that().resideInAPackage(BASE + ".infrastructure..")
+    void infrastructureCoreDependsOnlyOnTheJdkAndDomainAndMyBatis() {
+        classes().that(IS_CORE_INFRASTRUCTURE)
                 .should().onlyDependOnClassesThat().resideInAnyPackage(
                         "java..", BASE + ".kernel..", BASE + ".domain..", BASE + ".app..",
                         BASE + ".infrastructure..", "org.springframework.stereotype..",
-                        "org.springframework.jdbc..")
+                        "org.apache.ibatis..", "org.mybatis..")
+                .check(imported);
+    }
+
+    @Test
+    void integrationAdaptersDependOnlyOnApplicationAndAllowlistedSdks() {
+        classes().that(IS_INTEGRATION)
+                .should().onlyDependOnClassesThat().resideInAnyPackage(
+                        integrationAllowedPackages())
                 .check(imported);
     }
 
@@ -196,7 +210,8 @@ class ArchitectureTest {
         classes().that(IN_SCOPE).should(new ArchCondition<>("implement an application port") {
             @Override
             public void check(JavaClass type, ConditionEvents events) {
-                if (locate(type).role() != Role.INTEGRATION) {
+                if (locate(type).role() != Role.INTEGRATION
+                        || !type.getModifiers().contains(JavaModifier.PUBLIC)) {
                     return;
                 }
                 boolean implementsAppPort = type.getAllRawInterfaces().stream()
@@ -260,6 +275,22 @@ class ArchitectureTest {
                 }
             };
 
+    private static final DescribedPredicate<JavaClass> IS_CORE_INFRASTRUCTURE =
+            new DescribedPredicate<>("core infrastructure class") {
+                @Override
+                public boolean test(JavaClass type) {
+                    return locate(type).role() == Role.INFRASTRUCTURE;
+                }
+            };
+
+    private static final DescribedPredicate<JavaClass> IS_INTEGRATION =
+            new DescribedPredicate<>("integration adapter class") {
+                @Override
+                public boolean test(JavaClass type) {
+                    return locate(type).role() == Role.INTEGRATION;
+                }
+            };
+
     private enum Role {
         KERNEL, DOMAIN, EVENT, APP, WORKFLOW, INFRASTRUCTURE, INTEGRATION, ADAPTER, START, UNKNOWN
     }
@@ -316,7 +347,7 @@ class ArchitectureTest {
                     yield new RoleLocation(Role.UNKNOWN, "");
                 }
                 yield parts[1].equals("integration")
-                        ? new RoleLocation(Role.INTEGRATION, "")
+                        ? new RoleLocation(Role.INTEGRATION, parts.length >= 3 ? parts[2] : "")
                         : new RoleLocation(Role.INFRASTRUCTURE, parts[1]);
             }
             case "adapter" -> new RoleLocation(Role.ADAPTER, "");
@@ -350,7 +381,8 @@ class ArchitectureTest {
                             || target.role() == Role.APP) && sameContext);
             case INTEGRATION -> target.role() == Role.KERNEL
                     || target.role() == Role.APP
-                    || target.role() == Role.WORKFLOW;
+                    || target.role() == Role.WORKFLOW
+                    || (target.role() == Role.INTEGRATION && sameContext);
             case ADAPTER -> target.role() == Role.KERNEL
                     || target.role() == Role.APP
                     || target.role() == Role.WORKFLOW
@@ -361,6 +393,25 @@ class ArchitectureTest {
                     || target.role() == Role.START;
             case UNKNOWN -> false;
         };
+    }
+
+    private static String[] integrationAllowedPackages() {
+        List<String> allowed = new ArrayList<>(List.of(
+                "java..", BASE + ".kernel..", BASE + ".app..",
+                BASE + ".infrastructure.integration..", "org.springframework.stereotype.."));
+        allowed.addAll(integrationSdkPackages);
+        return allowed.toArray(String[]::new);
+    }
+
+    private static List<String> loadIntegrationSdkPackages() throws Exception {
+        InputStream input = ArchitectureTest.class.getResourceAsStream(
+                "/architecture/integration-sdk-allowlist.txt");
+        assertThat(input).as("integration SDK allowlist resource").isNotNull();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+            return reader.lines().map(String::trim)
+                    .filter(line -> !line.isEmpty() && !line.startsWith("#"))
+                    .toList();
+        }
     }
 
     private static List<Path> reactorClassDirectories() throws Exception {

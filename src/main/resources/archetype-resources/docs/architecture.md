@@ -13,9 +13,9 @@
 | `domain.<ctx>` | 聚合、值对象、不变量、领域端口 | JDK、kernel、同上下文 domain/event |
 | `domain.<ctx>.event` | 已发布事实契约 | 必须是 public record；JDK、kernel、同事件包；字段只用 String/基本类型 |
 | `app.<ctx>` | 用例、Command/View DTO、事务边界 | JDK、kernel、同上下文 app/domain、任意 domain event、有限的 Spring API |
-| `app.workflow.<name>` | 跨上下文编排 AppService | JDK、kernel、任意 app/event/workflow；**不能依赖任何 domain** |
-| `infrastructure.<ctx>` | 端口实现（JDBC 等） | JDK、kernel、同上下文 domain/app/infrastructure、Spring stereotype + JDBC |
-| `infrastructure.integration.<name>` | 调用方端口的 ACL 实现 | JDK、kernel、任意 app；必须实现 app 端口；**不能依赖 domain** |
+| `app.workflow.<name>` | 跨上下文编排；短事务 `*AppService` 或非事务 `*Workflow` | JDK、kernel、任意 app/event/workflow；**不能依赖任何 domain** |
+| `infrastructure.<ctx>` | 端口实现（MyBatis XML mapper） | JDK、kernel、同上下文 domain/app/infrastructure、Spring stereotype + MyBatis；禁止 JDBC/JPA |
+| `infrastructure.integration.<name>` | 调用方端口的 ACL / 第三方 SDK 适配 | JDK、kernel、任意 app、同包 helper、Spring stereotype、`integration-sdk-allowlist.txt` 中的包；public 类必须实现 app 端口；**不能依赖 domain、MyBatis** |
 | `adapter` | HTTP 入站、请求/响应、错误映射 | JDK、kernel、任意 app、adapter、Spring Web/HTTP/stereotype |
 | `start.<ctx>`（可选） | 额外装配 | JDK、kernel、adapter、infrastructure、start；不直接 import app/domain |
 
@@ -36,26 +36,40 @@ flowchart TB
 
 ## 规则清单
 
-`ArchitectureTest` 共 16 条；没有 `allowEmptyShould(true)`。
+`ArchitectureTest` 共 17 条；没有 `allowEmptyShould(true)`。
 
 | 规则 | 说明 |
 |---|---|
 | `kernelDependsOnlyOnTheJdkAndKernel` | kernel 不得引入 Spring 或业务上下文 |
 | `domainDependsOnlyOnTheJdkKernelAndDomain` | domain 的外部依赖只有 JDK、kernel、domain |
 | `domainDoesNotUseInfrastructureJdkApis` | 明确禁止 `java.sql`、`javax.sql`、`java.net`、`java.nio.file`、`java.util.logging`、JMX、RMI、security 等 |
-| `appDependsOnlyOnTheJdkKernelDomainAndApplicationSpringApis` | app 只允许 Spring context、stereotype、`transaction.annotation`；JDBC/Web 等会失败 |
+| `appDependsOnlyOnTheJdkKernelDomainAndApplicationSpringApis` | app 只允许 Spring context、stereotype、`transaction.annotation`；JDBC/Web/LangChain4j/Jackson 等会失败 |
 | `adapterDependsOnlyOnTheJdkKernelApplicationAdapterAndSpringWeb` | adapter 不能 import domain；Spring 仅 Web/HTTP/stereotype |
-| `infrastructureDependsOnlyOnTheJdkKernelDomainApplicationInfrastructureAndSpringJdbc` | infrastructure 的 Spring 仅 stereotype + JDBC |
+| `infrastructureCoreDependsOnlyOnTheJdkAndDomainAndMyBatis` | 普通 infrastructure 只允许 Spring stereotype + MyBatis；禁止 JDBC/JPA |
+| `integrationAdaptersDependOnlyOnApplicationAndAllowlistedSdks` | integration 只允许 app、kernel、Spring stereotype 与 allowlist 中的第三方包；app/domain 包白名单仍禁止这些 SDK |
 | `bootstrapClassDependsOnlyOnTheJdkSpringBootAndCompositionRoot` | 根包入口不能直接依赖 app/domain |
 | `applicationAndAdapterNeverDependOnInfrastructure` | 即使白名单调整，也不允许 app/adapter → infrastructure |
 | `dependenciesFollowTheLayerAndContextPolicy` | 核心规则：按角色/上下文逐条检查依赖；跨上下文、workflow 位置、integration 位置都在这里 |
 | `allMainClassesUseDeclaredLayerAndContextPackages` | 根包下的每个 main 类都必须落入某个声明的角色；`org.smm...` 之外或随意新包都会失败 |
 | `rootPackageHasExactlyOneSpringBootEntryPoint` | 根包只能有一个类，且必须是 `@SpringBootApplication` |
 | `publishedEventContractsAreImmutablePublicRecords` | `domain.<ctx>.event` 中的类型必须是 public record；结合角色策略，字段不能带领域对象 |
-| `integrationAdaptersImplementAnApplicationPort` | `infrastructure.integration.*` 的实现类必须实现一个 app 端口 |
-| `transactionsLiveOnlyOnPublicAppServiceMethodsThatNeedOne` | 无类级 `@Transactional`；只能在 `app` / `app.workflow` 的 public 实例方法上；public 的 `*AppService` 方法必须有 |
+| `integrationAdaptersImplementAnApplicationPort` | `infrastructure.integration.*` 的 public 类必须实现一个 app 端口；同包非 public helper 可以存在 |
+| `transactionsLiveOnlyOnPublicAppServiceMethodsThatNeedOne` | 无类级 `@Transactional`；只能在 `app` / `app.workflow` 的 public 实例方法上；public 的 `*AppService` 方法必须有；`*Workflow` 故意不叫 AppService，因而不开事务 |
 | `modulesHaveNoCycles` | Maven 模块（kernel/domain/app/infrastructure/adapter/start）无环 |
 | `contextGraphsHaveNoCycles` | domain、app、infrastructure 的上下文切片图无环 |
+
+## 持久化：只有 MyBatis
+
+- 业务持久化只写 `infrastructure.<ctx>` 的 `*Mapper` 接口、MyBatis XML（`infrastructure/src/main/resources/mapper/*.xml`）、Row 对象和 `MyBatis*Repository`；domain 只看到端口。
+- `infrastructure` 依赖 `mybatis-spring-boot-starter`，`start` 配置 `mybatis.mapper-locations=classpath:mapper/*.xml`；没有 MyBatis、JPA 和直接 `JdbcClient` 并存的选择。
+- MyBatis 只出现在 infrastructure：domain/kernel 禁止依赖，integration 也不能 import 它。MyBatis 不会成为 domain/app 的类型。
+- XML mapper 用显式 `resultMap`；Row 类型是 infrastructure 的内部实现，不能出现在 app 端口或 domain 事件。
+
+## 第三方 SDK 与 integration
+
+- `integration-sdk-allowlist.txt`（start 测试资源）列出只允许在 `infrastructure.integration` 出现的包；当前预置 `dev.langchain4j..`、`tools.jackson..`。SDK 依赖仍要显式写 POM。
+- public 的 integration 类必须实现 app 端口；同包非 public helper 可以复用 SDK 类型。app/domain 的白名单没有这些包，因此 SDK 类型不会越过应用端口。
+- 新增 SDK = POM 依赖 + allowlist 条目 + 端口/适配器 + 测试；不要放宽 app/domain 的导入白名单。
 
 ## 导入完整性
 
@@ -94,6 +108,8 @@ ArchUnit 仍检查传递进入 classpath 的越权 import；Enforcer 只是把�
 
 Spring 的代理仍要求外部调用（自调用不会经过代理）；静态规则不能替代这一点，新用例要有集成测试覆盖。
 
+**长流程示例**：`app.workflow.checkout.CheckoutInspectionWorkflow` 没有 `@Transactional`，按顺序调用两个短用例/端口；每个被调用的 `*AppService` 自己开短事务。AI 会话的同一模式是：`*Workflow` → `*AppService` 写状态 → 事务外调用 `infrastructure.integration` 端口 → `*AppService` 写回。不要把这类类命名为 `*AppService`，否则事务规则会要求它带 `@Transactional`。
+
 ## 如何证明规则会拦
 
 可以在临时副本里做这些破坏；源仓库不要提交这些类：
@@ -127,13 +143,14 @@ Spring 的代理仍要求外部调用（自调用不会经过代理）；静态�
 
 - 覆盖率报告在 `<module>/target/site/jacoco/`，PITest 报告在 `<module>/target/pit-reports/`。
 - PITest 只覆盖 domain/app 两个核心模块；infrastructure/adapter 由行覆盖和 H2/MockMvc 行为测试负责。
-- 数据库：`SchemaForeignKeysTest` 把 `db/schema.sql` 加载到 H2 后查询 `INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS`，要求外键数为 0，并有一个故意建外键的样例证明检测器有效。这是**禁止一切外键**，比只禁止跨上下文外键更严格；上下文关系用应用层 ID 维护。
+- 数据库：`SchemaOwnershipTest` 在 H2 与 SQLite 上加载 `db/schema.sql`，用 JDBC `DatabaseMetaData` 读取表与已导入外键；表归属由 `db/table-owners.properties` 声明。同上下文外键允许（当前库存内有 `stock_reservation.sku → stock.sku`），跨上下文外键失败；测试内还有跨/同上下文的样例外键验证检测器。
 - `-DskipTests`、`-Dmaven.test.skip`、`-Djacoco.skip`、`-Dpitest.skip` 等本地跳过参数不能作为提交理由；CI 必须使用不带这些参数的 `clean verify`。
 
 ## 已知边界
 
 - 分支保护、required check、CODEOWNERS 不在仓库文件内；本地 `mvn verify` 只能算开发反馈。远端必须单独设置才能防止直接绕过。
 - PITest 没有覆盖 infrastructure/adapter/start；`start` 不设行覆盖门槛。
-- 数据库外键是整体禁止，而不是按上下文识别后只禁跨上下文；如确实需要外键，必须先和用户确认并修改规则/文档。
+- 数据库权限/归属是声明式配置：每张表必须在 `db/table-owners.properties` 中声明归属；新增表不声明会失败。它不是数据库权限隔离。
+- SQLite 只在 `SchemaOwnershipTest` 中验证 schema 兼容；运行时默认数据源仍是 H2，切 SQLite 需改驱动、`data.sql` 与配置并补运行测试。
 - JDK 版本域是 17–27（Spring Boot 4.2 的支持范围），Maven 最低 3.9；更旧环境不支持。
 - 这是一个 DDD-lite 骨架，不是通用 BPM/消息平台；跨进程一致性需要 integration event + outbox，需要另行设计和补规则。

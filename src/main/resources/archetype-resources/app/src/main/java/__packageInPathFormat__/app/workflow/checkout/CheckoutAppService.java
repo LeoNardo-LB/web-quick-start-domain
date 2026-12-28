@@ -47,11 +47,6 @@ public class CheckoutAppService {
         return new CheckoutView(order, inventoryGateway.findReservation(orderId));
     }
 
-    @Transactional(readOnly = true)
-    public CheckoutView get(String orderId) {
-        return new CheckoutView(orderAppService.get(orderId), inventoryGateway.findReservation(orderId));
-    }
-
     /** Gateway template: the availability query only knows the checkout-owned port. */
     @Transactional(readOnly = true)
     public StockAvailability availability(String sku, int quantity) {

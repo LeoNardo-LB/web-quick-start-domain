@@ -3,34 +3,27 @@ package ${package}.infrastructure.order;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.util.UUID;
-import org.h2.jdbcx.JdbcDataSource;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mybatis.spring.boot.test.autoconfigure.MybatisTest;
 import ${package}.domain.order.CustomerId;
 import ${package}.domain.order.Money;
 import ${package}.domain.order.Order;
+import ${package}.domain.order.OrderId;
+import ${package}.domain.order.OrderRepository;
 import ${package}.domain.order.OrderStatus;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.jdbc.Sql;
 
-class JdbcOrderRepositoryTest {
+@MybatisTest
+@Import(MyBatisOrderRepository.class)
+@TestPropertySource(properties = "mybatis.mapper-locations=classpath:mapper/*.xml")
+@Sql(scripts = "classpath:db/schema.sql")
+class MyBatisOrderRepositoryTest {
 
-    private JdbcOrderRepository repository;
-
-    @BeforeEach
-    void setUp() throws SQLException {
-        JdbcDataSource dataSource = new JdbcDataSource();
-        dataSource.setURL("jdbc:h2:mem:orders_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1");
-        dataSource.setUser("sa");
-        try (Connection connection = dataSource.getConnection()) {
-            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/schema.sql"));
-        }
-        repository = new JdbcOrderRepository(JdbcClient.create(dataSource));
-    }
+    @Autowired
+    private OrderRepository repository;
 
     @Test
     void savesAndReadsOrder() {
@@ -58,8 +51,7 @@ class JdbcOrderRepositoryTest {
 
     @Test
     void returnsEmptyWhenOrderDoesNotExist() {
-        assertThat(repository.findById(Order.place(new CustomerId("c"), new Money(new BigDecimal("1"), "CNY")).id()))
-                .isEmpty();
+        assertThat(repository.findById(OrderId.newId())).isEmpty();
     }
 
     private static Order newOrder() {

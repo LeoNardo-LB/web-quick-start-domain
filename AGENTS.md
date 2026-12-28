@@ -4,7 +4,7 @@
 
 ## 硬规矩
 
-1. 改模板后运行 `./mvnw clean verify`。它会打包 archetype 并执行标准 integration test：生成一个全新项目，再跑生成项目的 85 个测试（含 JaCoCo、PITest、SQL 外键检查）。必须绿。
+1. 改模板后运行 `./mvnw clean verify`。它会打包 archetype 并执行标准 integration test：生成一个全新项目，再跑生成项目的 90 个测试（含 JaCoCo、PITest、MyBatis、SDK allowlist、表归属/外键检查）。必须绿。
 2. 不要通过删除/弱化生成项目的测试、规则或 Enforcer 来让构建变绿；修模板代码。
 3. 规则必须按包角色写，不能写 `order`/`inventory`/`payment` 之类业务名单。新增业务上下文不得要求改架构测试。
 4. 不能机器检查的内容只能写成“建议”，不能写成硬约束。能写成 Enforcer / ArchUnit / 测试的，就写检查。
@@ -16,7 +16,9 @@
 
 - 根 `pom.xml`：`maven-archetype` 打包与 Archetype 插件版本。
 - `src/main/resources/META-INF/maven/archetype-metadata.xml`：模块与文件集声明。
-- `src/main/resources/archetype-resources/start/src/test/java/__packageInPathFormat__/ArchitectureTest.java`：16 条架构规则。
+- `src/main/resources/archetype-resources/start/src/test/java/__packageInPathFormat__/ArchitectureTest.java`：17 条架构规则。
+- `src/main/resources/archetype-resources/start/src/test/resources/architecture/integration-sdk-allowlist.txt`：第三方 SDK 只允许在 integration 层出现。
+- `src/main/resources/archetype-resources/infrastructure/src/main/resources/db/table-owners.properties`：表归属，外键只能在同上下文内。
 - `src/main/resources/archetype-resources/<module>/pom.xml`：每层 Enforcer。
 - `src/test/resources/projects/basic/`：标准 Archetype integration test（goal=verify + verify.groovy）。
 - `docs/archetype-and-constraints-2026-12-27.md`：本轮系统分析与验证证据。
@@ -27,6 +29,7 @@
 
 ## 远端与质量门
 
-- 生成的 85 个测试之外，还有 JaCoCo（kernel 100%、domain/app 90%、infrastructure 85%、adapter 90% 行覆盖）、PITest（domain/app 变异分数与测试覆盖 ≥90%）和 `SchemaForeignKeysTest`（外键数必须为 0）。
+- 生成的 90 个测试之外，还有 JaCoCo（kernel 100%、domain/app 90%、infrastructure 85%、adapter 90% 行覆盖）、PITest（domain/app 变异分数与测试覆盖 ≥90%）和 `SchemaOwnershipTest`（表归属清单 + 只允许同上下文外键，在 H2 与 SQLite 上验证）。
+- 持久化固定为 MyBatis + XML mapper；核心 infrastructure 不 import JDBC/JPA；第三方 SDK 仅在 `infrastructure.integration` 且必须列入 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`；长流程 `*Workflow` 不带事务。
 - `main` 受 branch protection：required checks `verify (17)`、`verify (25)`，要求 PR、线性历史、禁止强推/删除/管理员绕过；CODEOWNERS 存在，但单维护者模式下未强制 code owner 审批。
 - 改 CI、POM、ArchitectureTest、archetype 元数据或质量阈值时，要特别保守；任何弱化都必须经用户明确同意。

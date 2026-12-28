@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="${package}.infrastructure.inventory.StockReservationMapper">
+
+    <resultMap id="reservationRow" type="${package}.infrastructure.inventory.StockReservationRow">
+        <id property="orderId" column="order_id"/>
+        <result property="sku" column="sku"/>
+        <result property="quantity" column="quantity"/>
+        <result property="status" column="status"/>
+    </resultMap>
+
+    <select id="selectByOrderRef" resultMap="reservationRow">
+        SELECT order_id, sku, quantity, status
+        FROM stock_reservation
+        WHERE order_id = #{orderId}
+    </select>
+
+    <update id="update">
+        UPDATE stock_reservation
+        SET sku = #{sku}, quantity = #{quantity}, status = #{status}
+        WHERE order_id = #{orderId}
+    </update>
+
+    <insert id="insert">
+        INSERT INTO stock_reservation (order_id, sku, quantity, status)
+        VALUES (#{orderId}, #{sku}, #{quantity}, #{status})
+    </insert>
+</mapper>

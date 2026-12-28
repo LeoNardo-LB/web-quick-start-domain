@@ -6,3 +6,8 @@ assert new File(context.projectDir, 'start/src/test/java/com/example/demo/Archit
 assert new File(context.projectDir, '.gitignore').exists()
 assert new File(context.projectDir, 'mvnw').exists()
 assert !new File(context.projectDir, 'src/main/resources/archetype-resources').exists()
+assert new File(context.projectDir, 'infrastructure/src/main/resources/mapper/OrderMapper.xml').exists()
+assert new File(context.projectDir, 'infrastructure/src/main/java/com/example/demo/infrastructure/order/MyBatisOrderRepository.java').exists()
+assert !new File(context.projectDir, 'infrastructure/src/main/java/com/example/demo/infrastructure/order/JdbcOrderRepository.java').exists()
+assert new File(context.projectDir, 'start/src/test/resources/architecture/integration-sdk-allowlist.txt').exists()
+assert new File(context.projectDir, 'infrastructure/src/main/resources/db/table-owners.properties').exists()

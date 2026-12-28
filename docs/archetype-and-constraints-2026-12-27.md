@@ -1,5 +1,7 @@
 # 严格约束与 Maven Archetype 系统分析（2026-12-27）
 
+> **2026-12-28 更新**：持久化已改为 MyBatis-only，新增 integration SDK 白名单、按表归属的同上下文外键、H2/SQLite schema 验证和非事务 `*Workflow`。本文中“Spring JDBC”“禁止一切外键”“85 tests/16 ArchUnit”等旧数字/旧规则以 [mybatis-integration-upgrade-2026-12-28.md](mybatis-integration-upgrade-2026-12-28.md) 为准。
+
 > 本报告记录在旧评审 [constraint-review-2026-12-27.md](constraint-review-2026-12-27.md) 之后实施的重构。旧评审针对提交 `ea6dc67` 及之前的状态；本报告以本次重构后的工作树为准。
 
 ## 0. 结论
