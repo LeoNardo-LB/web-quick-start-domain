@@ -1,6 +1,8 @@
 # 业务与代码映射（Order × Inventory 示例）
 
-> 这份文档回答“业务在代码里到底落在哪、改一条规则会波及什么”。**MUST 在修改业务规则、用例、领域模型、API 或表之前阅读对应章节；任何业务变化 MUST 在同一次改动同步本文档。** 任务步骤见 [change-playbooks.md](change-playbooks.md)，代码写法见 [coding-guide.md](coding-guide.md)。
+> **本文件属于业务文档区，是模板自带的示例业务，不是架构/工程约束。** 生成真实项目后 MUST 替换或删除本文件内容。架构约束见 [architecture.md](../architecture.md)、[coding-guide.md](../coding-guide.md)、[change-playbooks.md](../change-playbooks.md)、[interaction-patterns.md](../interaction-patterns.md)；示例业务交互模板见 [sample-interactions.md](sample-interactions.md)。
+
+> 这份文档回答“业务在代码里到底落在哪、改一条规则会波及什么”。**MUST 在修改业务规则、用例、领域模型、API 或表之前阅读对应章节；任何业务变化 MUST 在同一次改动同步本文档。** 任务步骤见 [change-playbooks.md](../change-playbooks.md)，代码写法见 [coding-guide.md](../coding-guide.md)。
 
 `DocumentationTest` 会检查本文档的覆盖：每个 `domain.<ctx>` 有 `## 上下文：<ctx>`；每个 `app.workflow.<name>` 有 `## 工作流：<name>`；`domain` 下每个顶层类型名、每个 `*AppService` 与 `*Workflow` 类名都出现在本文档。新增类型而不同步本文档会让构建失败。
 
@@ -14,6 +16,28 @@
 2. 支付 `POST /api/checkouts/{id}/pay` → 订单变 `PAID`，发布事件 → 库存确认预占，`reserved` 减少、`on_hand` 减少。
 3. 取消 `POST /api/checkouts/{id}/cancel` → 订单变 `CANCELLED`，发布事件 → 库存释放预占，`reserved` 减少、`on_hand` 不变。
 4. 读：`GET /api/checkouts/{id}`（订单 + 预占快照）、`GET /api/orders/{id}`、`GET /api/checkouts/availability`。
+
+## 示例 API 与快速体验
+
+默认启动后是 `http://localhost:8080`、H2 内存库，启动时 seed `SKU-1` 库存 10 件（运行时配置见 [architecture.md](../architecture.md)）。
+
+```bash
+# 1) Gateway：查库存（返回 {sku, requested, available, enough}）
+curl -s 'http://localhost:8080/api/checkouts/availability?sku=SKU-1&quantity=2'
+
+# 2) Orchestration：下单并预占库存（一个本地事务）
+curl -sX POST http://localhost:8080/api/checkouts \
+  -H 'Content-Type: application/json' \
+  -d '{"customerId":"customer-1","sku":"SKU-1","quantity":3,"amount":300.00,"currency":"CNY"}'
+
+# 3) Domain events：支付 / 取消（库存通过事件确认 / 释放）
+curl -s -X POST http://localhost:8080/api/checkouts/<orderId>/pay
+curl -s -X POST http://localhost:8080/api/checkouts/<orderId>/cancel
+curl -s http://localhost:8080/api/checkouts/<orderId>
+curl -s http://localhost:8080/api/orders/<orderId>          # 只读
+```
+
+写操作**只**走 `/api/checkouts`；订单冲突返回 409 `application/problem+json`；找不到 404；非法 id 或参数 400；订单号是 UUID。
 
 ## 术语表（各上下文自己的语言）
 
@@ -109,7 +133,7 @@
 | `OrderCancelled(String orderId)` | `OrderAppService.cancel`（保存后） | `InventoryOrderEventListener.on` → `InventoryAppService.release` | 同上 |
 | `InventoryGateway.checkAvailability` / `reserve` / `findReservation` | checkout app 定义端口 | `InventoryGatewayAdapter` 实现、调 `InventoryAppService` | 同步调用；返回 checkout 自己的 DTO；不暴露 inventory 模型/domain |
 
-**选型边界**：只需要同步能力/数据 → Gateway + ACL；一个用例跨上下文且需要统一本地事务 → workflow 里的 `*AppService`；已经发生的事实由多方响应 → 领域事件（进程内同步）。不要直接 import 其他上下文、跨上下文共享表或加跨上下文外键。新交互先看 [interaction-patterns.md](interaction-patterns.md)。
+**选型边界**：只需要同步能力/数据 → Gateway + ACL；一个用例跨上下文且需要统一本地事务 → workflow 里的 `*AppService`；已经发生的事实由多方响应 → 领域事件（进程内同步）。不要直接 import 其他上下文、跨上下文共享表或加跨上下文外键。新交互先看 [interaction-patterns.md](../interaction-patterns.md)。
 
 ## 用例 → 代码路径
 
@@ -145,12 +169,25 @@
 | BR-07 事件编排 | 只有订单成功保存后才发布对应事件；库存 listener 同步确认/释放；listener 失败使订单支付回滚；创建/读取不发布事件 | `OrderAppService.pay/cancel`、`InventoryOrderEventListener` | `OrderAppServiceTest#createsOrderAndPersistsItWithoutPublishingAnEvent` / `paysOrderAndPublishesOrderPaid`、`CheckoutFlowTest#listenerFailureRollsBackOrderPayment` |
 | BR-08 HTTP 映射 | 非法参数/ID → 400；资源不存在 → 404；`DomainException` → 409；响应为 RFC 7807 | `ApiExceptionHandler`、`OrderNotFoundException` | `CheckoutControllerTest`、`OrderControllerTest`（400/404/409 用例） |
 
+## 示例测试
+
+| 层 | 测试与职责 |
+|---|---|
+| kernel | `DomainExceptionTest` |
+| domain | `OrderTest`、`MoneyTest`、`StockTest`、`StockReservationTest`（不变量与状态迁移） |
+| app | `OrderAppServiceTest`、`InventoryAppServiceTest`、`CheckoutAppServiceTest`（fake 仓储/事件） |
+| infrastructure | `MyBatisOrderRepositoryTest`、`MyBatisInventoryRepositoryTest`（真实 XML/H2）、`SchemaOwnershipTest`（H2 与 SQLite 表归属/外键） |
+| adapter | `OrderControllerTest`、`CheckoutControllerTest`（MockMvc 状态码/JSON） |
+| start | `CheckoutFlowTest`（全链路）、`ArchitectureTest`（17 条结构规则）、`DocumentationTest`（文档、分类分离与注释） |
+
+测试数量随业务代码演进，**以每次 `verify` 输出和 `<module>/target/surefire-reports` 为准，不要在本文档维护会过期的数字**。`mvn verify` 之前先 `clean`，避免删除/移动源文件后的历史 class 留在 `target/classes`。
+
 ## 修改前的阅读路线
 
-- 改一条订单/库存规则：本文档对应“上下文” + “业务规则索引” + [coding-guide.md](coding-guide.md) 的 domain 章节 → 按 [change-playbooks.md](change-playbooks.md) 的 P1。
-- 加一个新用例：本文档“用例 → 代码路径” + [coding-guide.md](coding-guide.md) 的 app/adapter 章节 → P2。
-- 加一个上下文/跨上下文调用/事件：本文档“跨上下文契约” + [interaction-patterns.md](interaction-patterns.md) → P3/P4/P6。
-- 改表或映射：本文档“数据表与归属” + [coding-guide.md](coding-guide.md) 的 infrastructure 章节 → P5。
+- 改一条订单/库存规则：本文档对应“上下文” + “业务规则索引” + [coding-guide.md](../coding-guide.md) 的 domain 章节 → 按 [change-playbooks.md](../change-playbooks.md) 的 P1。
+- 加一个新用例：本文档“用例 → 代码路径” + [coding-guide.md](../coding-guide.md) 的 app/adapter 章节 → P2。
+- 加一个上下文/跨上下文调用/事件：本文档“跨上下文契约” + [interaction-patterns.md](../interaction-patterns.md) → P3/P4/P6。
+- 改表或映射：本文档“数据表与归属” + [coding-guide.md](../coding-guide.md) 的 infrastructure 章节 → P5。
 
 ## 已知边界（不要误写成已有能力）
 

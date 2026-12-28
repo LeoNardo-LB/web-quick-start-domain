@@ -16,7 +16,7 @@
 ./mvnw clean install     # 安装到本地仓库，供本机 archetype:generate 使用
 ```
 
-`verify` 的标准集成测试位于 `src/test/resources/projects/basic/`：它用 Archetype 插件把 `com.example.demo:demo` 生成到 `target/test-classes/projects/basic/project/demo`，再执行生成项目的 `verify`（96 个测试、17 条 ArchUnit、Maven Enforcer、JaCoCo、PITest、表归属/外键检查、文档可达性/业务映射/Javadoc 检查）。生成项目不读取本目录的源码。
+`verify` 的标准集成测试位于 `src/test/resources/projects/basic/`：它用 Archetype 插件把 `com.example.demo:demo` 生成到 `target/test-classes/projects/basic/project/demo`，再执行生成项目的 `verify`（97 个测试、17 条 ArchUnit、Maven Enforcer、JaCoCo、PITest、表归属/外键检查、文档分类分离/可达性/业务映射/Javadoc 检查）。生成项目不读取本目录的源码。
 
 ## 本机生成新项目
 
@@ -61,7 +61,7 @@ cd .\demo
 
 - 生成项目的规则是**业务无关的**：`kernel`、`domain.<ctx>`、`domain.<ctx>.event`、`app.<ctx>`、`app.workflow.<name>`、`infrastructure.<ctx>`、`infrastructure.integration.<name>`、`adapter`、`start`。新增上下文自动受保护。
 - 持久化固定为 **MyBatis + XML mapper**；长流程用非事务 `*Workflow`，第三方 SDK 只能从 `infrastructure.integration` 进入并且必须在 allowlist 中；integration 在 stereotype 外只额外允许 `@Value`（`org.springframework.beans.factory.annotation`）注入配置；同上下文外键允许、跨上下文外键失败。
-- 生成项目的 17 条 ArchUnit 规则、导入精确覆盖、事务位置、事件契约、integration 适配器/SDK allowlist、模块无环、各模块 Enforcer、JaCoCo/PITest 阈值、按表归属检查同上下文外键，以及 `DocumentationTest`（文档可达性、业务映射覆盖、关键 Javadoc 存在性），都在 [模板架构文档](src/main/resources/archetype-resources/docs/architecture.md) 中逐条列出。
+- 生成项目的 17 条 ArchUnit 规则、导入精确覆盖、事务位置、事件契约、integration 适配器/SDK allowlist、模块无环、各模块 Enforcer、JaCoCo/PITest 阈值、按表归属检查同上下文外键，以及 `DocumentationTest`（文档可达性、文档分类分离、业务映射覆盖、关键 Javadoc 存在性），都在 [模板架构文档](src/main/resources/archetype-resources/docs/architecture.md) 中逐条列出。
 - **不是“任意 Maven + 任意 Java”**：最低 JDK 17、最高支持到 27、Maven 3.9+。旧 JDK/Maven 不保证可构建；这是 Spring Boot 4.2 与工程基线决定的下限。
 - 生成项目不依赖任何 `D:\...` 路径、本机 Maven 仓库路径或作者机器的 settings/mirror。但 Archetype 本身要能被 Maven 找到：本机开发用 `mvn install` 装到本地仓库；跨机器使用需把 `org.smm.archetype:web-quick-start-domain-archetype:1.0.0` 发布到你们的 Maven 仓库（未做）。
 - 生成项目自带 `mvnw`，之后构建只需要 JDK 17+ 和网络；网络只用于下载 Maven/依赖。
@@ -70,9 +70,11 @@ cd .\demo
 
 ## 验证记录与详细报告
 
+- [文档分类分离（2026-12-28）：架构约束 vs 业务文档](docs/documentation-separation-2026-12-28.md)
 - [MyBatis / SDK 集成 / SQL 归属升级（2026-12-28）](docs/mybatis-integration-upgrade-2026-12-28.md)
 - [系统分析与验证报告（2026-12-27）](docs/archetype-and-constraints-2026-12-27.md)
 - 历史报告（重构前）：[约束是否足够](docs/constraint-review-2026-12-27.md) 已过时，仅用于对照；以新报告为准。
 - [AI 接手友好度审计与改进（2026-12-28）](docs/ai-readiness-2026-12-28.md)
 - 生成项目文档入口：[AGENTS.md](src/main/resources/archetype-resources/AGENTS.md)、[README.md](src/main/resources/archetype-resources/README.md)。
-- 生成项目规则与编码详情：[architecture.md](src/main/resources/archetype-resources/docs/architecture.md)、[coding-guide.md](src/main/resources/archetype-resources/docs/coding-guide.md)、[change-playbooks.md](src/main/resources/archetype-resources/docs/change-playbooks.md)、[interaction-patterns.md](src/main/resources/archetype-resources/docs/interaction-patterns.md)、[business-code-map.md](src/main/resources/archetype-resources/docs/business-code-map.md)。
+- 生成项目架构/工程约束文档（业务无关）：[architecture.md](src/main/resources/archetype-resources/docs/architecture.md)、[coding-guide.md](src/main/resources/archetype-resources/docs/coding-guide.md)、[change-playbooks.md](src/main/resources/archetype-resources/docs/change-playbooks.md)、[interaction-patterns.md](src/main/resources/archetype-resources/docs/interaction-patterns.md)。
+- 生成项目示例业务文档（模板示例，可整体替换）：[business-code-map.md](src/main/resources/archetype-resources/docs/business/business-code-map.md)、[sample-interactions.md](src/main/resources/archetype-resources/docs/business/sample-interactions.md)。

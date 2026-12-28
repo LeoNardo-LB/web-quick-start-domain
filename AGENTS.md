@@ -4,7 +4,7 @@
 
 ## 硬规矩
 
-1. 改模板后运行 `./mvnw clean verify`。它会打包 archetype 并执行标准 integration test：生成一个全新项目，再跑生成项目的 96 个测试（含 JaCoCo、PITest、MyBatis、SDK allowlist、表归属/外键检查、文档可达性/业务映射/Javadoc 存在性检查）。必须绿。
+1. 改模板后运行 `./mvnw clean verify`。它会打包 archetype 并执行标准 integration test：生成一个全新项目，再跑生成项目的 97 个测试（含 JaCoCo、PITest、MyBatis、SDK allowlist、表归属/外键检查、文档分类分离/可达性/业务映射/Javadoc 存在性检查）。必须绿。
 2. 不要通过删除/弱化生成项目的测试、规则或 Enforcer 来让构建变绿；修模板代码。
 3. 规则必须按包角色写，不能写 `order`/`inventory`/`payment` 之类业务名单。新增业务上下文不得要求改架构测试。
 4. 不能机器检查的内容只能写成“建议”，不能写成硬约束。能写成 Enforcer / ArchUnit / 测试的，就写检查。
@@ -17,8 +17,9 @@
 - 根 `pom.xml`：`maven-archetype` 打包与 Archetype 插件版本。
 - `src/main/resources/META-INF/maven/archetype-metadata.xml`：模块与文件集声明。
 - `src/main/resources/archetype-resources/start/src/test/java/__packageInPathFormat__/ArchitectureTest.java`：17 条架构规则。
-- `src/main/resources/archetype-resources/start/src/test/java/__packageInPathFormat__/DocumentationTest.java`：文档可达性、业务映射覆盖与关键 Javadoc 闸门。
-- `src/main/resources/archetype-resources/docs/coding-guide.md` / `change-playbooks.md` / `business-code-map.md`：生成项目的编码模板、变更作业书、业务↔代码映射。
+- `src/main/resources/archetype-resources/start/src/test/java/__packageInPathFormat__/DocumentationTest.java`：文档可达性、文档分类分离、业务映射覆盖与关键 Javadoc 闸门。
+- `src/main/resources/archetype-resources/docs/`：生成项目的架构/工程约束文档（业务无关）；`docs/business/`：模板示例业务文档（可整体替换）。
+- `src/main/resources/archetype-resources/docs/business/business-code-map.md` / `sample-interactions.md`：示例业务的规则/代码映射与三种交互模板。
 - `src/main/resources/archetype-resources/AGENTS.md`：生成项目的唯一 AI 入口（文档地图与 MUST 阅读触发）。
 - `src/main/resources/archetype-resources/start/src/test/resources/architecture/integration-sdk-allowlist.txt`：第三方 SDK 只允许在 integration 层出现。
 - `src/main/resources/archetype-resources/infrastructure/src/main/resources/db/table-owners.properties`：表归属，外键只能在同上下文内。
@@ -32,7 +33,7 @@
 
 ## 远端与质量门
 
-- 生成的 96 个测试之外，还有 JaCoCo（kernel 100%、domain/app 90%、infrastructure 85%、adapter 90% 行覆盖）、PITest（domain/app 变异分数与测试覆盖 ≥90%）和 `SchemaOwnershipTest`（表归属清单 + 只允许同上下文外键，在 H2 与 SQLite 上验证）。
+- 生成的 97 个测试之外，还有 JaCoCo（kernel 100%、domain/app 90%、infrastructure 85%、adapter 90% 行覆盖）、PITest（domain/app 变异分数与测试覆盖 ≥90%）和 `SchemaOwnershipTest`（表归属清单 + 只允许同上下文外键，在 H2 与 SQLite 上验证）。
 - 生成项目文档 `README.md`/`AGENTS.md`/`docs/**` 原样复制，不经过 Velocity；否则 `##` 标题会被当作注释删除。改模板文档时保持它们从生成的 `AGENTS.md` 可达。
 - 持久化固定为 MyBatis + XML mapper；核心 infrastructure 不 import JDBC/JPA；第三方 SDK 仅在 `infrastructure.integration` 且必须列入 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`；长流程 `*Workflow` 不带事务。
 - `main` 受 branch protection：required checks `verify (17)`、`verify (25)`，要求 PR、线性历史、禁止强推/删除/管理员绕过；CODEOWNERS 存在，但单维护者模式下未强制 code owner 审批。

@@ -1,6 +1,8 @@
 # 编码与注释指南（按层）
 
-> 这份文档回答“代码具体写成什么样”；规则为何存在、由什么检查见 [architecture.md](architecture.md)，任务步骤见 [change-playbooks.md](change-playbooks.md)，业务与代码的对应关系见 [business-code-map.md](business-code-map.md)。
+> 这份文档回答“代码具体写成什么样”；规则为何存在、由什么检查见 [architecture.md](architecture.md)，任务步骤见 [change-playbooks.md](change-playbooks.md)，当前示例业务与代码的对应关系见 [business/business-code-map.md](business/business-code-map.md)（业务文档，可替换）。
+>
+> **本文件的类型名与代码片段均为占位符（`Example*`），与当前示例业务无关；具体示例业务代码路径见 `business/`。**
 
 ## 约束词
 
@@ -8,7 +10,7 @@
 - **SHOULD（应当）**：默认做法。偏离要在代码或提交说明里写清理由，不需要改规则。
 - **MAY（可以）**：可选做法，按场景取舍。
 
-`DocumentationTest` 自动检查本文档后续提到的：文档可达性、业务映射覆盖率、关键类型与方法的 Javadoc **是否存在**。Javadoc 写得是否准确、是否有信息量仍由审阅负责。
+`DocumentationTest` 自动检查：文档可达性、文档分类分离（业务文档只在 `docs/business/`，顶层架构/工程文档、`AGENTS.md`、`README.md` 不出现业务类型名/上下文名）、业务映射覆盖率、关键类型与方法的 Javadoc **是否存在**。Javadoc 写得是否准确、是否有信息量仍由审阅负责。
 
 ## 通用编码约定
 
@@ -19,18 +21,18 @@
 
 | 角色 | 命名 | 示例 |
 |---|---|---|
-| 聚合 / 实体 | 业务名词单数 | `Order`、`StockReservation` |
-| 标识 / 值对象 | 语义名 | `OrderId`、`Money`、`Sku`、`Quantity` |
-| 领域事件 | 过去式事实或 `<聚合><已发生>` | `OrderPaid`、`OrderCancelled` |
-| 仓储端口 | `<聚合>Repository` | `OrderRepository` |
-| 应用服务 | `<上下文>AppService` 或 `<用例>AppService` | `OrderAppService` |
-| 长流程 | `<用例>Workflow` | `CheckoutInspectionWorkflow` |
-| Command / View | `<用例>Command`、`<名词>View` | `CreateOrderCommand`、`OrderView` |
-| 端口 | 调用方语言里的能力名 | `InventoryGateway` |
-| 集成适配器 | `<端口名>Adapter` | `InventoryGatewayAdapter` |
-| Mapper / Row / XML | `<聚合>Mapper`、`<聚合>Row`、`<聚合>Mapper.xml` | `OrderMapper` |
-| 控制器 | `<资源>Controller` | `CheckoutController` |
-| 测试 | 被测类型 + `Test` | `OrderTest`、`CheckoutFlowTest` |
+| 聚合 / 实体 | 业务名词单数 | `ExampleAggregate` |
+| 标识 / 值对象 | 语义名 | `ExampleId`、`ExampleValue` |
+| 领域事件 | 过去式事实或 `<聚合><已发生>` | `ExampleChanged` |
+| 仓储端口 | `<聚合>Repository` | `ExampleRepository` |
+| 应用服务 | `<上下文>AppService` 或 `<用例>AppService` | `ExampleAppService` |
+| 长流程 | `<用例>Workflow` | `ExampleWorkflow` |
+| Command / View | `<用例>Command`、`<名词>View` | `ExampleCommand`、`ExampleView` |
+| 端口 | 调用方语言里的能力名 | `ExampleGateway` |
+| 集成适配器 | `<端口名>Adapter` | `ExampleGatewayAdapter` |
+| Mapper / Row / XML | `<聚合>Mapper`、`<聚合>Row`、`<聚合>Mapper.xml` | `ExampleMapper`、`ExampleRow`、`ExampleMapper.xml` |
+| 控制器 | `<资源>Controller` | `ExampleController` |
+| 测试 | 被测类型 + `Test`；跨层流程用 `*FlowTest` | `ExampleTest`、`ExampleFlowTest` |
 
 - 异常：参数格式/外部输入非法用 `IllegalArgumentException`（adapter 映射 400）；业务规则不满足用 `DomainException`（409）；查不到资源用 `*NotFoundException`（adapter 的 `ApiExceptionHandler` 映射 404）。新增 NotFound 类型时 MUST 同步异常映射与 HTTP 测试。
 - 不为“以后可能需要”增加抽象、配置项或接口；沿用本仓库现有的最小结构。
@@ -46,7 +48,7 @@
 
 **SHOULD**：Javadoc 写“为什么 / 约束 / 事务与失败语义”，不要复述签名。例如聚合方法写清允许的状态与抛什么异常；AppService 方法写清它拥有的事务边界、是否发布事件；端口方法写清返回 `Optional.empty()` 的条件。单行 getter/record 访问器不必写。
 
-**已知限制**用独立一行注释，格式固定为 `// shortcut: <限制>, <何时升级>`（示例见 `MyBatis*Repository.save`）。禁止用注释保留死代码；不要写 `TODO` 而不留可执行的退出条件。
+**已知限制**用独立一行注释，格式固定为 `// shortcut: <限制>, <何时升级>`（示例见 MyBatis 仓储适配器的 `save`）。禁止用注释保留死代码；不要写 `TODO` 而不留可执行的退出条件。
 
 ## kernel
 
@@ -60,30 +62,27 @@
 ### 聚合 / 实体
 
 - 状态只能通过行为方法修改；每个行为先检查前置条件，再修改状态，不合法时抛 `DomainException`。
-- 提供表达业务意图的工厂方法（如 `Order.place`）；为持久化重建提供 `restore(...)`；不要提供公共 setter 或“万能更新”方法。
+- 提供表达业务意图的工厂方法（如占位示例 `ExampleAggregate.create`）；为持久化重建提供 `restore(...)`；不要提供公共 setter 或“万能更新”方法。
 - 不变量在聚合内兜底，即使 application 已检查过；表结构的 CHECK 不是领域校验的替代品。
 - 一个聚合只引用自己的子对象和值对象；不要持有别的聚合/别的上下文的类型。
 
 ```java
-/** 订单聚合：状态只能经 pay/cancel 迁移，金额必须为正。 */
-public final class Order {
-    private final OrderId id;
-    private OrderStatus status;
+/** 示例聚合（占位名）：状态只能经行为方法迁移，不变量在聚合内兜底。 */
+public final class ExampleAggregate {
+    private final ExampleId id;
+    private ExampleStatus status;
 
-    /** 创建 CREATED 订单；金额必须为正。 */
-    public static Order place(OrderId id, Money total) {
-        if (!total.isPositive()) {
-            throw new DomainException("order total must be positive");
-        }
-        return new Order(id, total, OrderStatus.CREATED);
+    /** 创建初始状态；不变量不满足时抛 DomainException。 */
+    public static ExampleAggregate create(ExampleId id) {
+        return new ExampleAggregate(id, ExampleStatus.ACTIVE);
     }
 
-    /** CREATED -> PAID；其他状态抛 DomainException。 */
-    public void pay() {
-        if (status != OrderStatus.CREATED) {
-            throw new DomainException("order cannot be paid in status " + status);
+    /** 状态迁移；前置状态不满足时抛 DomainException。 */
+    public void deactivate() {
+        if (status != ExampleStatus.ACTIVE) {
+            throw new DomainException("aggregate cannot be deactivated in status " + status);
         }
-        status = OrderStatus.PAID;
+        status = ExampleStatus.INACTIVE;
     }
     // restore(...) 与只读访问器省略
 }
@@ -95,11 +94,11 @@ public final class Order {
 - 一个值对象只表达一个概念；不要拿 `String` 直接在领域方法间传递业务标识。
 
 ```java
-/** 正整数库存数量。 */
-public record Quantity(int value) {
-    public Quantity {
+/** 示例值对象（占位名）：在紧凑构造器中校验并规范化。 */
+public record ExampleValue(int value) {
+    public ExampleValue {
         if (value <= 0) {
-            throw new DomainException("quantity must be positive");
+            throw new DomainException("value must be positive");
         }
     }
 }
@@ -109,7 +108,7 @@ public record Quantity(int value) {
 
 - 仓储端口是 `domain.<ctx>` 的接口，只声明业务需要的读写（如 `findById`、`save`），返回领域类型或 `Optional`；实现见 infrastructure。每个方法一行 Javadoc 说明契约。
 - 领域事件是 `domain.<ctx>.event` 的 public record，字段只用 `String`/基本类型/时间值等不依赖领域对象的类型；名字是已发生的事实，不写“请去做某事”的命令。
-- 需要同步调用或订阅其他上下文：见 [interaction-patterns.md](interaction-patterns.md)，不要在 domain 里找别的上下文。
+- 需要同步调用或订阅其他上下文：见 [interaction-patterns.md](interaction-patterns.md)；当前示例业务的实现见 [business/sample-interactions.md](business/sample-interactions.md)，不要在 domain 里找别的上下文。
 
 ## app.<ctx>
 
@@ -121,26 +120,25 @@ public record Quantity(int value) {
 - 普通 `app.<ctx>` 不能依赖其他上下文；跨上下文协调只放 `app.workflow.<name>`。
 
 ```java
-/** 订单用例；每个 public 方法一个本地事务。 */
+/** 示例用例（占位名）；每个 public 方法一个本地事务。 */
 @Service
-public class OrderAppService {
-    /** 创建并保存订单；不发布事件。 */
+public class ExampleAppService {
+    /** 创建并保存初始聚合；不发布事件。 */
     @Transactional
-    public OrderView create(CreateOrderCommand command) {
-        Order order = Order.place(new CustomerId(command.customerId()),
-                new Money(command.amount(), command.currency()));
-        orderRepository.save(order);
-        return OrderView.from(order);
+    public ExampleView create(ExampleCommand command) {
+        ExampleAggregate aggregate = ExampleAggregate.create(new ExampleId(command.id()));
+        exampleRepository.save(aggregate);
+        return ExampleView.from(aggregate);
     }
 
-    /** 支付订单并发布 OrderPaid；订单不存在或状态非法时失败。 */
+    /** 执行状态迁移并发布领域事件；不存在或状态非法时失败。 */
     @Transactional
-    public OrderView pay(String orderId) {
-        Order order = load(orderId);
-        order.pay();
-        orderRepository.save(order);
-        events.publishEvent(new OrderPaid(order.id().toString()));
-        return OrderView.from(order);
+    public ExampleView advance(String id) {
+        ExampleAggregate aggregate = load(id);
+        aggregate.deactivate();
+        exampleRepository.save(aggregate);
+        events.publishEvent(new ExampleChanged(aggregate.id().toString()));
+        return ExampleView.from(aggregate);
     }
 }
 ```
@@ -162,14 +160,14 @@ public class OrderAppService {
 - 没有分布式事务/补偿框架：Workflow 中途失败不会自动回滚已经提交的前序短事务。需要补偿或幂等时，把补偿写成显式的用例步骤并用测试覆盖；不要假设有 Saga。
 
 ```java
-/** 非事务长流程：每步 AppService 自己开短事务，外部端口调用在事务外。 */
+/** 示例非事务长流程（占位名）：每个 AppService 调用自己开短事务，外部端口调用在事务外。 */
 @Component
-public class CheckoutInspectionWorkflow {
-    /** 读取订单再读预占快照；两步各自完成，不共享事务。 */
-    public CheckoutView get(String orderId) {
-        OrderView order = orderAppService.get(orderId);
-        ReservationSnapshot reservation = inventoryGateway.findReservation(orderId);
-        return new CheckoutView(order, reservation);
+public class ExampleWorkflow {
+    /** 先读应用视图，再读外部端口快照；两步各自完成，不共享事务。 */
+    public ExampleResult get(String id) {
+        ExampleView view = exampleAppService.get(id);
+        ExampleSnapshot snapshot = exampleGateway.findSnapshot(id);
+        return new ExampleResult(view, snapshot);
     }
 }
 ```
@@ -206,15 +204,15 @@ public class CheckoutInspectionWorkflow {
 
 ## start
 
-- 根包只有一个 `@SpringBootApplication` 入口（`ArchetypeApplication`）；其余装配代码若需放 `start.<ctx>` 也只能依赖 kernel/adapter/infrastructure/start，不能直接 import app/domain。
+- 根包只有一个 `@SpringBootApplication` 入口；其余装配代码若需放 `start.<ctx>` 也只能依赖 kernel/adapter/infrastructure/start，不能直接 import app/domain。
 - `application.yaml` 保留 `mybatis.mapper-locations=classpath:mapper/*.xml`；schema/seed 位置在 `spring.sql.init`。
-- `ArchitectureTest` 验证结构规则，`DocumentationTest` 验证文档与注释，`CheckoutFlowTest` 是跨层流程测试；不要在 start 里堆业务单测。
+- `ArchitectureTest` 验证结构规则，`DocumentationTest` 验证文档、分类分离与注释，start 中的 `*FlowTest` 是跨层流程测试；不要在 start 里堆业务单测。
 
 ## 测试怎么写
 
 - 测试类命名 `*Test`；Surefire 默认只跑 `*Test`/`Test*`/`*Tests`，不要用 `*IT`（默认 `mvn test` 不会跑）。
 - 先写/补失败用例，再改生产代码；至少覆盖成功、边界和失败路径。测试名描述业务行为，不写 `test1`。
-- domain 测试测不变量与状态迁移；app 测试用 fake 仓储与事件收集器，不起容器；infrastructure 用 `@MybatisTest` 验证真实 XML/SQL；adapter 用 MockMvc 验证 HTTP 映射；start 的 `CheckoutFlowTest` 覆盖跨层事务/事件回滚。
+- domain 测试测不变量与状态迁移；app 测试用 fake 仓储与事件收集器，不起容器；infrastructure 用 `@MybatisTest` 验证真实 XML/SQL；adapter 用 MockMvc 验证 HTTP 映射；start 的 `*FlowTest` 覆盖跨层事务/事件回滚。当前示例业务的测试清单见 [business/business-code-map.md](business/business-code-map.md)。
 - 不删除/弱化既有断言、不跳过失败测试、不改阈值。`./mvnw clean verify` 必须绿（含 JaCoCo/PITest/Enforcer/架构/文档）。
 - 质量门槛：kernel 行覆盖 ≥100%，domain/app ≥90%，infrastructure ≥85%，adapter ≥90%；domain/app 变异分数与测试覆盖 ≥90%。PITest 不覆盖 infrastructure/adapter/start，别因此省掉这些层的真实行为测试。
 
@@ -222,9 +220,9 @@ public class CheckoutInspectionWorkflow {
 
 - [ ] 业务规则变化已更新 domain 行为与 domain 测试。
 - [ ] 新用例的 AppService、端口实现、adapter、持久化与测试齐全；跨上下文走 Gateway/编排/事件之一，没有新增越权依赖。
-- [ ] 新增/修改的 domain 类型、AppService、Workflow 已写入 [business-code-map.md](business-code-map.md)，业务规则索引已同步。
+- [ ] 新增/修改的 domain 类型、AppService、Workflow 已写入 [business/business-code-map.md](business/business-code-map.md)，业务规则索引已同步。
 - [ ] 关键类型/方法有 Javadoc，已知限制用 `shortcut:` 标记。
-- [ ] 新增/调整的文档已从 [AGENTS.md](../AGENTS.md) 的文档地图可达。
+- [ ] 新增/调整的文档已从 [AGENTS.md](../AGENTS.md) 直接链接，并放入正确分类（架构/工程约束放 `docs/` 顶层，业务文档放 `docs/business/`）。
 - [ ] `mvnw clean verify` 通过（Windows：`mvnw.cmd clean verify`）。
 
 ## 明确边界
