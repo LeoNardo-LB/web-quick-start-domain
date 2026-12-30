@@ -18,6 +18,7 @@
 | [docs/coding-guide.md](docs/coding-guide.md) | 每层怎么写、命名、注释、测试与完成判据（占位符示例） | **写或改任何 main/test 代码前** | 编码约定或代码模板中的模式变化时 |
 | [docs/change-playbooks.md](docs/change-playbooks.md) | 修改旧业务、加用例、加上下文、加表、加模块、改规则的分步作业与完成判据 | **接到任何变更任务、动手前** | 新增或改变一类变更流程时 |
 | [docs/interaction-patterns.md](docs/interaction-patterns.md) | Gateway / 编排 / 领域事件的业务无关选型、事务与失败语义 | **新增或修改跨上下文调用、事件、workflow 前** | 交互模式或失败语义变化时 |
+| [docs/frontend-workspace.md](docs/frontend-workspace.md) | `web/` 前端的目录、命令、Maven 构建接入、测试与门禁 | **改 `web/` 或接前端页面/构建前** | 前端目录、构建或测试约定变化时 |
 
 **文档分类是硬约定**：`docs/` 顶层只放业务无关的架构/工程约束；具体业务规则、类型名、接口、表、流程和测试映射只放 `docs/business/`。架构/工程约束文档、`AGENTS.md`、`README.md` MUST 保持业务无关。业务文档（当前是模板示例）的入口见文末「业务文档」区。
 
@@ -36,14 +37,16 @@
 | 新增 Maven 模块 | architecture、根 POM、README；**先向用户确认** | P7 |
 | 改架构规则、质量阈值、CI | architecture、README、ArchitectureTest、模块 POM；**先向用户确认** | P8 |
 | 只改文档/注释 | coding-guide 注释约定、本文件文档分类 | P9 |
+| 新增/修改前端页面、API 调用或前端构建 | frontend-workspace、architecture（接口契约） | P10 |
+| 新增需要外部服务的测试 | coding-guide 的测试写法、frontend-workspace 的测试命令（前端） | P11 |
 
 ## 硬规矩
 
 1. 改完运行 `./mvnw clean verify`（Windows：`.\mvnw.cmd clean verify`）。必须绿；失败就改代码，**不要**改测试、删规则、加 `allowEmptyShould(true)`、跳过 Enforcer，或用 `-DskipTests` / `-Djacoco.skip` / `-Dpitest.skip` 绕过质量门。
 2. 不用 Lombok（`@Data`、`@Slf4j` 等都禁止）。值对象、DTO 用 Java `record`；实体用显式 getter/行为方法，不提供 setter。
-3. 包角色就是约束：`kernel`、`domain.<ctx>`、`domain.<ctx>.event`、`app.<ctx>`、`app.workflow.<name>`、`infrastructure.<ctx>`、`infrastructure.integration.<name>`、`adapter`、`start`。根包只放唯一的 Spring Boot 入口。长流程用 `*Workflow`，短事务用例用 `*AppService`。
+3. 包角色就是约束：`kernel`、`domain.<ctx>`、`domain.<ctx>.event`、`app.<ctx>`、`app.workflow.<name>`、`infrastructure.<ctx>`、`infrastructure.integration.<name>`、`infrastructure.config.<name>`、`adapter`、`start`。根包只放唯一的 Spring Boot 入口。长流程用 `*Workflow`，短事务用例用 `*AppService`。`app.<ctx>` 必须有对应的 `domain.<ctx>`（含 event）；纯端口/DTO 的技术能力包并入使用它的上下文或放 `app.workflow.<name>`。
 4. 普通 `app.<ctx>` 不能依赖其他 app 上下文或其他 domain 上下文；只有 `app.workflow.<name>` 可以编排多个 app；它不能 import domain。
-5. 应用上下文需要跨上下文同步能力或第三方 SDK 时，只能在自己或 workflow 的 app 层定义端口，由 `infrastructure.integration.<name>` 实现并翻译。public 适配器必须实现 app 端口，不能 import domain；SDK 包要写入 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`。app/domain 不能出现 SDK 类型，MyBatis 只能在普通 infrastructure 实现，不能在 integration。integration 额外允许 `org.springframework.beans.factory.annotation`（`@Value` 读取配置），其它 Spring 包仍不允许。
+5. 应用上下文需要跨上下文同步能力或第三方 SDK 时，只能在自己或 workflow 的 app 层定义端口，由 `infrastructure.integration.<name>` 实现并翻译。public 适配器必须实现 app 端口，不能 import domain；SDK 包要写入 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`。app/domain 不能出现 SDK 类型，MyBatis 只能在普通 infrastructure 实现，不能在 integration。integration 额外允许 `org.springframework.beans.factory.annotation`（`@Value` 读取配置），其它 Spring 包仍不允许。只读 `@Value`、不含 SDK 的配置适配器放 `infrastructure.config.<name>`（同样只允许 stereotype、`@Value` 与 `org.springframework.context.annotation`）。
 6. Adapter 只依赖 app/kernel/Spring Web，永远不能 import domain 或 infrastructure。`app.*` 不能 import infrastructure。
 7. `domain.<ctx>.event` 里是 public record，只放 String/基本类型，不能带领域对象。普通 `app.<ctx>` 可以订阅任意事件；事件发布者不知道订阅者。
 8. `@Transactional` 只加在 `app.*` / `app.workflow.*` 的 `*AppService` 的 public 实例方法；所有 public 的 `*AppService` 方法都必须有它；全局禁止类级注解。AI/外部 SDK 的长流程放在 `*Workflow`（非事务），事务外调用外部端口，短数据库步骤仍调用 `*AppService`。
@@ -57,6 +60,12 @@
 16. 改业务 MUST 同步文末业务文档区的 `business-code-map`；新增业务 domain 类型、AppService、Workflow 不写入映射会让 `DocumentationTest` 失败。改规则/阈值 MUST 同步 architecture.md、README 和本文受影响条目。
 17. 文档分离是硬约定：业务文档只放 `docs/business/`；`docs/` 顶层的架构/工程约束文档、`AGENTS.md`、`README.md` 不得出现具体业务类型名或上下文名（`DocumentationTest` 检查）。替换业务时替换 `docs/business/` 与对应代码/测试；架构/工程约束文档不为换业务而改。
 
+## AI 开发节奏（SHOULD）
+
+- 规则/设计先于代码：问题暴露时先用 `docs:` 锁定边界与失败语义，再 `feat:` 实现，同一提交同步 `business-code-map`。
+- 过期选型文档在开头标注「历史档案，除非重做选型不必改」，当前结论写进 `docs/business/decisions-summary.md`，不要反复“修正”旧文档。
+- 文档、测试、配置里不写本机绝对路径、环境变量值或密钥；需要外部服务的测试打 `@Tag("needs-external")` 并用 `-Pexternal` 手动运行。
+
 ## 模块角色速查（不绑定具体业务）
 
 - `kernel`：最小共享内核，只放跨上下文、无框架依赖的基础类型。
@@ -64,7 +73,8 @@
 - `app.<ctx>`：用例、Command/View DTO、事务边界；只依赖同上下文 app/domain。
 - `app.workflow.<name>`：跨上下文编排者；不 import domain，不能直接写业务不变量。
 - `infrastructure.<ctx>`：MyBatis 端口实现、Row/Mapper/XML、`db/schema.sql`、`db/table-owners.properties`。
-- `infrastructure.integration.<name>`：跨上下文 Gateway / 第三方 SDK 的 ACL 适配器。
+- `infrastructure.integration.<name>`：跨上下文 Gateway / 第三方 SDK 的 ACL 适配器；带 SDK 的进程内缓存也放这里并登记 allowlist。
+- `infrastructure.config.<name>`：只读 `@Value` 配置适配器，不含 SDK、不 import domain。
 - `adapter`：HTTP 入站、请求/响应、错误映射；不 import domain/infrastructure。
 - `start`：唯一 Spring Boot 入口、配置、架构/文档闸门与端到端测试。
 
@@ -86,11 +96,12 @@
 
 ## 业务文档（模板示例；生成真实项目后 MUST 替换）
 
-当前内容为模板自带的示例业务。生成真实项目后 MUST 用真实业务文档替换以下两份文件的内容（文件名和本表链接保持不变；如增删或改名，必须同步本表，否则 `DocumentationTest` 会失败）：
+当前内容为模板自带的示例业务。生成真实项目后 MUST 用真实业务文档替换以下文件的内容（文件名和本表链接保持不变；如增删或改名，必须同步本表，否则 `DocumentationTest` 会失败）：
 
 | 文档 | 回答什么 | 什么时候 MUST 读 | 什么时候 MUST 更新 |
 |---|---|---|---|
 | [docs/business/business-code-map.md](docs/business/business-code-map.md) | 示例业务规则、领域模型、用例、接口、数据表、测试和代码路径 | **改业务规则/用例/领域模型/API/表前** | **每次业务改动**；新增 domain 类型、AppService、Workflow 必须同步 |
 | [docs/business/sample-interactions.md](docs/business/sample-interactions.md) | 示例业务对 Gateway / 编排 / 领域事件三个交互模板的具体实现、时序与失败路径 | **改示例业务交互、Gateway/ACL、事件订阅或 workflow 前** | 交互实现/测试变化时 MUST 更新 |
+| [docs/business/decisions-summary.md](docs/business/decisions-summary.md) | 已拍板决策（不要再问）、已废弃方案（不要再带回）、状态与失败边界 | **动手前查有没有已拍板/已废弃的条目** | 决策拍板、方案废弃或边界变化时 |
 
 业务文档中允许出现具体业务类名、上下文名、接口与表；架构/工程约束文档、`AGENTS.md`、`README.md` 不得复制这些业务名字或规则。替换业务时只需替换业务文档与对应代码/测试，架构约束文档保持不变。

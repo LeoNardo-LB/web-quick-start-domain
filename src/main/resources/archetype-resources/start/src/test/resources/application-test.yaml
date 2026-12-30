@@ -1,0 +1,4 @@
+spring:
+  datasource:
+    # 集成测试用 start/target 下的临时库，不碰运行时 ./data 下的数据。
+    url: jdbc:sqlite:target/${rootArtifactId}-test.db?foreign_keys=on&busy_timeout=5000&journal_mode=WAL

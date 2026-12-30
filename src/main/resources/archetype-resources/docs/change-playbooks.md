@@ -66,7 +66,7 @@
 **MUST 先读**：本文档 P2、P3、P5；[coding-guide.md](coding-guide.md)；[architecture.md](architecture.md) 的包角色。
 
 1. 先写业务边界：上下文名（小写、单数或领域词）、职责、不变量、它需要谁的能力、它会发布什么事实。不要改 ArchitectureTest 的业务名单。
-2. 在 `domain.<ctx>` 建聚合/值对象/仓储端口；在 `domain.<ctx>.event` 如需要建 public record；给每个顶层类型写 Javadoc。
+2. 在 `domain.<ctx>` 建聚合/值对象/仓储端口；在 `domain.<ctx>.event` 如需要建 public record；给每个顶层类型写 Javadoc。`app.<ctx>` 与 `domain.<ctx>` 必须成对出现（`everyApplicationContextHasADomainCounterpart`）；纯技术能力包并入使用它的上下文或放 `app.workflow.<name>`。
 3. 在 `app.<ctx>` 建 `*AppService`、Command/View；若需要与现有上下文同步交互，不要直接调用对方 AppService：在调用方 app（通常 workflow）定义端口，走 P6 的 integration 适配器；若其他上下文需要响应本上下文事实，走 P3 事件。
 4. 在 `infrastructure.<ctx>` 建 MyBatis 适配器/Mapper/Row/XML；新表在 `db/schema.sql` 声明并到 `db/table-owners.properties` 登记归属。不要在普通 infrastructure 里调用其他上下文。
 5. `adapter.<ctx>` 加入口；`app.workflow.<name>` 如需要跨上下文编排/长流程，加 `*AppService`（短事务）或 `*Workflow`（非事务）。
@@ -81,13 +81,13 @@
 **MUST 先读**：[coding-guide.md](coding-guide.md) 的 infrastructure 与持久化部分、[architecture.md](architecture.md) 的持久化/SQL 归属。
 
 1. 先确定表归属哪个上下文；跨上下文外键禁止，同上下文外键允许（当前示例的同上下文外键见业务文档 `business-code-map.md` 的数据表章节）。
-2. 同步修改：`db/schema.sql`（H2 与 SQLite 可执行）→ `db/table-owners.properties`（每张生产表一条）→ `mapper/<聚合>Mapper.xml`（显式 resultMap）→ Mapper 接口 → Row → `MyBatis<聚合>Repository`。
+2. 同步修改：`db/schema.sql`（SQLite 方言）→ `db/table-owners.properties`（每张生产表一条，含引擎生成的影子表）→ `mapper/<聚合>Mapper.xml`（显式 resultMap）→ Mapper 接口 → Row → `MyBatis<聚合>Repository`。
 3. 保持端口签名不变时改映射实现；端口语义变化时同步 domain 端口和调用方。`save` 仍是 update-then-insert，除非另写版本字段/乐观锁并测试并发。
-4. 补/改 `@MybatisTest` 测试，明确 `@TestPropertySource(mybatis.mapper-locations=...)` 与 `@Sql(schema.sql)`；不要用 `@Nested`。若改 seed 或运行时行为，补 start 的流程测试。
-5. `SchemaOwnershipTest` 在 H2 与 SQLite 上都应通过；更新 `business/business-code-map.md` 的表/字段/规则说明。
+4. 补/改 `@MybatisTest` 测试：`@AutoConfigureTestDatabase(replace = NONE)` + `@TestPropertySource` 设置 SQLite 临时库与 `mybatis.mapper-locations`，`@Sql(scripts = {"classpath:db/schema.sql", "classpath:db/test-reset.sql"})`；不要用 `@Nested`。若改 seed 或运行时行为，补 start 的流程测试。
+5. `SchemaOwnershipTest` 在 SQLite 内存库上应通过；跨上下文列在 `schema.sql` 用注释标明 `-- <table>.<col>, cross-context: no foreign key`。更新 `business/business-code-map.md` 的表/字段/规则说明。
 6. `mvnw clean verify`。
 
-**注意**：目前没有 Flyway/Liquibase，schema 是全量重建脚本，且运行时默认 H2；改生产数据库迁移不属于本骨架已覆盖范围，需要另行确认方案并补真实运行测试。
+**注意**：目前没有 Flyway/Liquibase，schema 是全量重建脚本，运行时与测试都用 SQLite；改生产数据库迁移不属于本骨架已覆盖范围，需要另行确认方案并补真实运行测试。
 
 ## P6 新增或修改跨上下文同步调用（Gateway + ACL）
 
@@ -96,7 +96,7 @@
 1. 先判断是否真的需要同步调用：只是某个上下文状态变化后的副作用 → 优先 P3 事件；需要在一个用例里按顺序协调并统一回滚 → workflow + Gateway。不要把别的上下文的内部仓储直接注入。
 2. 在调用方 app 定义能力端口（例如 `<CallerGateway>`），方法用调用方语言；不要照搬对方全部 API。
 3. 在 `infrastructure.integration.<name>` 写 public `*Adapter implements <端口>`，调用对方 AppService，把对方 View 翻译成调用方 DTO；不 import domain，不 import MyBatis，不泄漏 SDK 类型。
-4. 引入第三方 SDK 时：显式加 POM 依赖，把 SDK 包写进 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`，只让 integration 适配器/同包 helper 使用；为翻译、错误、边界写单元测试。integration 如需读取 Spring 配置，白名单只允许 `org.springframework.beans.factory.annotation`（`@Value`）；不要顺手引入其它 Spring 包。
+4. 引入第三方 SDK 时：显式加 POM 依赖，把 SDK 包写进 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`，只让 integration 适配器/同包 helper 使用；为翻译、错误、边界写单元测试。integration 如需读取 Spring 配置，白名单只允许 `org.springframework.beans.factory.annotation`（`@Value`）；不要顺手引入其它 Spring 包。只读 `@Value`、不含 SDK 的配置适配器放 `infrastructure.config.<name>`，不要为了配置把普通适配器塞进 integration。
 5. 更新 `business/business-code-map.md`（及示例交互文档，如有）的交互契约/流程路径、影响说明；若引入新的通用交互模式，补 `interaction-patterns.md` 与对应测试；只改业务示例时不要改架构约束文档。
 6. `mvnw clean verify`。
 
@@ -133,6 +133,29 @@
 - 业务变化只同步 `business/` 文档；编码/注释约定变化同步 coding-guide；规则或阈值变化同步 architecture.md 与受影响的工程文档；跨上下文交互的通用规则变化同步 interaction-patterns.md，具体示例变化同步 `business/sample-interactions.md`。
 - Javadoc 只写代码表达不出的契约/约束/失败语义，不写“获取 id”这类同义反复；中文或英文与周围文件保持一致即可，但同一类里不要混用。
 - 改完文档跑 `mvnw clean verify`；`DocumentationTest` 会拒绝死链、不可达文档、未按分类放置的文档、顶层文档中出现业务类型名/上下文名、未覆盖的业务映射和缺失的关键 Javadoc。
+
+## P10 前端页面接入（`web/`）
+
+**适用**：新增或修改 `web/` 下的 React/TypeScript 页面、调用后端 HTTP API、调整前端构建或测试。**MUST 先读**：[frontend-workspace.md](frontend-workspace.md)、[architecture.md](architecture.md) 的包角色与接口契约说明。
+
+1. API 调用集中在 `web/src/api/`，页面不直接 `fetch`；请求/响应类型与后端 Controller 的 JSON 一一对应，改后端契约时同步改类型、示例页与测试。
+2. 页面组件放 `web/src/pages/`（或按功能分目录），全局样式在 `web/src/global.css`；不引入第二个组件库，不绕过 antd 的布局/主题约定。
+3. 修改后运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`（或直接 `mvnw clean verify`——Maven 的 `start` 模块会调用 `pnpm install --frozen-lockfile`、`pnpm build` 与 `vitest run`）。
+4. 依赖变更 MUST 提交更新后的 `web/pnpm-lock.yaml`，并保持 `package.json` 与 `frontend-maven-plugin` 里钉死的 Node/pnpm 版本一致。
+5. 改了示例接口/页面行为后同步 `docs/business/business-code-map.md`；只改前端约定时同步 [frontend-workspace.md](frontend-workspace.md)。
+
+**完成判据**：`web/` 构建产物进入 `start/target/classes/static`；`pnpm build`（含 `tsc --noEmit`、`eslint . --max-warnings 0`）与 `vitest run` 通过；`mvnw clean verify` 绿。
+
+## P11 新增需要外部服务的测试
+
+**适用**：测试要连真实模型、真实数据库或其它外部 HTTP 服务。
+
+1. 测试类或方法打 `@Tag("needs-external")`；默认 `mvnw clean verify` 会排除它，不加跳过参数也不会失败。
+2. 本地运行用 `mvnw -Pexternal verify`（或 `-Pexternal -Dtest=<类>`）；启动时用 `ExternalRequired.assertEnvPresent("ENV_NAME")` 守卫，环境变量缺失快速失败，不要静默跳过。
+3. 外部服务的地址/密钥只从环境变量读取，不写进 `application.yaml`、测试代码或文档；缺失时提示设置变量或去掉 `-Pexternal`。
+4. 把新增的外部标签/配置同步到本 playbook 与 [coding-guide.md](coding-guide.md) 的“测试怎么写”。
+
+**完成判据**：默认 `verify` 不依赖外部服务；`-Pexternal` 缺环境变量时失败原因清晰；不把真实密钥或本机路径提交进仓库。
 
 ## 处理不确定时的决策顺序
 

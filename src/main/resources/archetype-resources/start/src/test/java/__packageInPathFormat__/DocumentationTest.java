@@ -52,7 +52,8 @@ class DocumentationTest {
     private static final String BUSINESS_MAP = "docs/business/business-code-map.md";
     private static final String BUSINESS_DOCS_DIR = "docs/business/";
     private static final Set<String> ARCHITECTURE_DOCS = Set.of(
-            "architecture.md", "coding-guide.md", "change-playbooks.md", "interaction-patterns.md");
+            "architecture.md", "coding-guide.md", "change-playbooks.md", "interaction-patterns.md",
+            "frontend-workspace.md");
     private static final Pattern MARKDOWN_LINK =
             Pattern.compile("!?\\[[^\\]]*\\]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)");
     private static final Pattern FENCED_CODE = Pattern.compile("(?s)```.*?```|~~~.*?~~~");
@@ -364,14 +365,20 @@ class DocumentationTest {
         try (Stream<Path> files = Files.walk(root)) {
             return files.filter(Files::isRegularFile)
                     .filter(path -> path.toString().endsWith(".md"))
-                    .filter(path -> {
-                        String relative = root.relativize(path).toString().replace('\\', '/');
-                        return !relative.startsWith("target/") && !relative.contains("/target/")
-                                && !relative.startsWith(".git/") && !relative.startsWith("node_modules/");
-                    })
+                    .filter(path -> !isIgnoredPath(root.relativize(path).toString().replace('\\', '/')))
                     .sorted()
                     .toList();
         }
+    }
+
+    // 按路径段跳过构建产物与依赖目录：web/node_modules 下的第三方 Markdown 不是项目文档。
+    private static boolean isIgnoredPath(String relative) {
+        for (String segment : relative.split("/")) {
+            if (segment.equals("target") || segment.equals(".git") || segment.equals("node_modules")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<Link> links(Path document) throws Exception {

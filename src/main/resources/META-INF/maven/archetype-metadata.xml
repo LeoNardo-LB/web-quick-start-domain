@@ -21,12 +21,32 @@
                 <include>README.md</include>
                 <include>AGENTS.md</include>
                 <include>docs/**</include>
+                <!-- 保留默认的 SQLite 数据目录；目录里的 *.db 由 .gitignore 忽略。 -->
+                <include>data/.gitkeep</include>
             </includes>
         </fileSet>
         <fileSet filtered="true" packaged="false" encoding="UTF-8">
             <directory></directory>
             <includes>
                 <include>pom.xml</include>
+            </includes>
+        </fileSet>
+        <!-- web/ 源码原样复制；只有 package.json 需要 Velocity 替换包名。 -->
+        <fileSet filtered="false" packaged="false" encoding="UTF-8">
+            <directory>web</directory>
+            <includes>
+                <include>index.html</include>
+                <include>tsconfig.json</include>
+                <include>vite.config.ts</include>
+                <include>eslint.config.js</include>
+                <include>pnpm-lock.yaml</include>
+                <include>src/**</include>
+            </includes>
+        </fileSet>
+        <fileSet filtered="true" packaged="false" encoding="UTF-8">
+            <directory>web</directory>
+            <includes>
+                <include>package.json</include>
             </includes>
         </fileSet>
     </fileSets>
@@ -81,6 +101,10 @@
                 <fileSet filtered="true" packaged="false" encoding="UTF-8">
                     <directory>src/test/java</directory>
                     <includes><include>**/*.java</include></includes>
+                </fileSet>
+                <fileSet filtered="true" packaged="false" encoding="UTF-8">
+                    <directory>src/test/resources</directory>
+                    <includes><include>**/*</include></includes>
                 </fileSet>
             </fileSets>
         </module>
