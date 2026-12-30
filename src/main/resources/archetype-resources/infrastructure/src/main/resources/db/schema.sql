@@ -1,4 +1,4 @@
--- Demo schema (H2). Swap types / dialect when you move to another database.
+-- 示例 schema（SQLite）。换数据库方言时同步改这里和 application.yaml。
 CREATE TABLE IF NOT EXISTS orders (
     id VARCHAR(36) PRIMARY KEY,
     customer_id VARCHAR(64) NOT NULL,

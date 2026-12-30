@@ -19,7 +19,7 @@
 
 ## 示例 API 与快速体验
 
-默认启动后是 `http://localhost:8080`、H2 内存库，启动时 seed `SKU-1` 库存 10 件（运行时配置见 [architecture.md](../architecture.md)）。
+默认启动后是 `http://localhost:8080`、本地 SQLite 文件库 `./data/<artifactId>.db`（WAL，连接池 4），启动时 seed `SKU-1` 库存 10 件（运行时配置见 [architecture.md](../architecture.md)）。
 
 ```bash
 # 1) Gateway：查库存（返回 {sku, requested, available, enough}）
@@ -154,7 +154,7 @@ curl -s http://localhost:8080/api/orders/<orderId>          # 只读
 | `stock` | inventory | `MyBatisStockRepository.save` | `on_hand >= 0`、`reserved >= 0`、`reserved <= on_hand` |
 | `stock_reservation` | inventory | `MyBatisStockReservationRepository.save` | 同上下文外键 `sku -> stock(sku)`；`status IN (RESERVED, CONFIRMED, RELEASED)`；无指向 `orders` 的外键 |
 
-表归属清单在 `infrastructure/src/main/resources/db/table-owners.properties`；`SchemaOwnershipTest` 在 H2 与 SQLite 上验证表归属和已导入外键。所有表 MUST 登记；同上下文外键允许，跨上下文外键失败。运行期数据源当前是 H2 内存库，`data.sql` seed `SKU-1` 库存 10 件。
+表归属清单在 `infrastructure/src/main/resources/db/table-owners.properties`；`SchemaOwnershipTest` 在 SQLite 内存库上验证表归属和已导入外键。所有表 MUST 登记（引擎生成的影子表也要登记）；同上下文外键允许，跨上下文外键失败。运行期与测试都用 SQLite，`data.sql` seed `SKU-1` 库存 10 件（`INSERT OR IGNORE`，重启不重复）。
 
 ## 业务规则索引
 
@@ -176,9 +176,9 @@ curl -s http://localhost:8080/api/orders/<orderId>          # 只读
 | kernel | `DomainExceptionTest` |
 | domain | `OrderTest`、`MoneyTest`、`StockTest`、`StockReservationTest`（不变量与状态迁移） |
 | app | `OrderAppServiceTest`、`InventoryAppServiceTest`、`CheckoutAppServiceTest`（fake 仓储/事件） |
-| infrastructure | `MyBatisOrderRepositoryTest`、`MyBatisInventoryRepositoryTest`（真实 XML/H2）、`SchemaOwnershipTest`（H2 与 SQLite 表归属/外键） |
+| infrastructure | `MyBatisOrderRepositoryTest`、`MyBatisInventoryRepositoryTest`（真实 XML/SQLite，`db/test-reset.sql` 清表）、`SchemaOwnershipTest`（SQLite 表归属/外键） |
 | adapter | `OrderControllerTest`、`CheckoutControllerTest`（MockMvc 状态码/JSON） |
-| start | `CheckoutFlowTest`（全链路）、`ArchitectureTest`（17 条结构规则）、`DocumentationTest`（文档、分类分离与注释） |
+| start | `CheckoutFlowTest`（全链路，`test` profile 的 SQLite 临时库）、`ArchitectureTest`（19 条结构规则）、`DocumentationTest`（文档、分类分离与注释） |
 
 测试数量随业务代码演进，**以每次 `verify` 输出和 `<module>/target/surefire-reports` 为准，不要在本文档维护会过期的数字**。`mvn verify` 之前先 `clean`，避免删除/移动源文件后的历史 class 留在 `target/classes`。
 
@@ -191,8 +191,8 @@ curl -s http://localhost:8080/api/orders/<orderId>          # 只读
 
 ## 已知边界（不要误写成已有能力）
 
-- 当前是单进程、单 H2 数据源、H2 内存库；schema 也在 SQLite 测试中加载，但运行时未切 SQLite。
-- 没有 Flyway/Liquibase 迁移；`schema.sql` 是全量重建脚本；数据不跨重启保留。
+- 当前是单进程、单个本地 SQLite 文件库（运行时与测试同一个方言）；数据保存在 `./data/<artifactId>.db`，跨重启保留，删库即重置。
+- 没有 Flyway/Liquibase 迁移；`schema.sql` 是全量 `CREATE TABLE IF NOT EXISTS` 脚本，seed 用 `INSERT OR IGNORE`；结构变更需手工处理已有库。
 - 没有价格目录、支付渠道、鉴权、分页、超时释放、并发写锁/版本号；一个订单只对应一个 SKU 的一条预占。`MyBatis*Repository.save` 是 update-then-insert，并发行为未保证。
 - 领域事件是进程内同步 `@EventListener`，与发布者同一事务；不是跨进程 integration event，没有 outbox/重试/补偿。
 - 自适应/外部 AI 调用尚未接入；SDK 白名单只定义了边界机制。

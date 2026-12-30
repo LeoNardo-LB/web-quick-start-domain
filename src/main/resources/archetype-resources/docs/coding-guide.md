@@ -48,6 +48,10 @@
 
 **SHOULD**：Javadoc 写“为什么 / 约束 / 事务与失败语义”，不要复述签名。例如聚合方法写清允许的状态与抛什么异常；AppService 方法写清它拥有的事务边界、是否发布事件；端口方法写清返回 `Optional.empty()` 的条件。单行 getter/record 访问器不必写。
 
+**SHOULD**：注释语言跟随仓库（中文），标识符、配置键、协议字段保持英文。长方法优先拆成小方法；确需顺序说明时在方法体内用单层 `// 1.` `// 2.` 从 1 起编号，不复用上一层编号。
+
+**SHOULD**：端口放 `app.<ctx>`；实现含第三方 SDK 的放 `infrastructure.integration.<name>`，不含 SDK 的放 `infrastructure.<ctx>`；包名与端口所在上下文同名。
+
 **已知限制**用独立一行注释，格式固定为 `// shortcut: <限制>, <何时升级>`（示例见 MyBatis 仓储适配器的 `save`）。禁止用注释保留死代码；不要写 `TODO` 而不留可执行的退出条件。
 
 ## kernel
@@ -180,9 +184,9 @@ public class ExampleWorkflow {
 - 适配器命名 `MyBatis<聚合>Repository`，实现 domain 端口；Mapper 接口是 `@Mapper`，XML 在 `infrastructure/src/main/resources/mapper/<聚合>Mapper.xml`，resource namespace 必须是 Mapper 全限定名。
 - XML MUST 使用显式 `resultMap`，列名到 Row 属性一一映射；Row 是 infrastructure 内部可变 POJO，不进入 app/domain。
 - `save` 当前采用 update-then-insert；并发写冲突未处理，保留 `shortcut:` 注释。需要并发安全时先加乐观锁/版本号并补并发测试，不要静默改语义。
-- 新表 MUST 在同一次改动中改 `db/schema.sql`、`mapper/*.xml`、Mapper/Row/适配器、`db/table-owners.properties` 和测试。表归属只允许同上下文外键；跨上下文关联只能在应用层通过 ID。
-- 运行期默认 H2；schema 也必须在 SQLite 上通过 `SchemaOwnershipTest`。生产切换 SQLite/MySQL/PostgreSQL 不在骨架内自动验证，改了数据源必须补真实运行测试。
-- 测试：`@MybatisTest` + `@Import(...)`；显式设置 `@TestPropertySource(properties = "mybatis.mapper-locations=classpath:mapper/*.xml")`，用 `@Sql(scripts = "classpath:db/schema.sql")` 建表。不要用 `@Nested` 包 MyBatis 测试（Spring Boot 4.2 下的已知问题）。
+- 新表 MUST 在同一次改动中改 `db/schema.sql`、`mapper/*.xml`、Mapper/Row/适配器、`db/table-owners.properties` 和测试。表归属只允许同上下文外键；跨上下文关联只能在应用层通过 ID，并在 `schema.sql` 用注释标明指向：`-- <table>.<col>, cross-context: no foreign key`。引擎生成的影子表（如 SQLite FTS5 影子表）也必须登记归属。
+- 运行时与测试统一使用 SQLite（`spring.datasource.url=jdbc:sqlite:...`，每个连接 `foreign_keys=on`、`busy_timeout=5000`、`journal_mode=WAL`）；`SchemaOwnershipTest` 在 SQLite 内存库上验证表归属与外键。切换其它数据库不在骨架内自动验证，改了数据源必须补真实运行测试。
+- 测试：`@MybatisTest` + `@AutoConfigureTestDatabase(replace = NONE)` + `@Import(...)`；在 `@TestPropertySource` 中设置 SQLite 临时库 URL、`spring.datasource.driver-class-name=org.sqlite.JDBC`、`mybatis.mapper-locations=classpath:mapper/*.xml`；用 `@Sql(scripts = {"classpath:db/schema.sql", "classpath:db/test-reset.sql"})` 建表并清表。不要用 `@Nested` 包 MyBatis 测试（Spring Boot 4.2 下的已知问题）。
 
 ## infrastructure.integration.<name>
 
@@ -193,6 +197,30 @@ public class ExampleWorkflow {
 - 第三方 SDK 包 MUST 先写进 `start/src/test/resources/architecture/integration-sdk-allowlist.txt`，并显式加 POM 依赖；app/domain 永远不能 import SDK。
 - 只把对方上下文的应用 View/DTO 翻译成调用方语言；不要把对方 domain 对象、SDK 请求/响应对象透传出去。参数校验失败抛 `IllegalArgumentException`，找不到资源由调用方 app 处理/映射。
 - 同步跨上下文调用的唯一入口；普通 `infrastructure.<ctx>` 不能碰其他上下文。
+
+## infrastructure.config.<name>
+
+**放什么**：只读 `@Value` 配置适配器——把一个 app 端口需要的配置值（阈值、开关、外部地址以外的纯配置）翻译成端口类型。**不放什么**：第三方 SDK、进程内缓存、跨上下文调用、domain 类型。
+
+- public 类实现一个 app 端口；只允许 stereotype、`@Value` 与 `org.springframework.context.annotation`（`@Configuration`/`@Bean`）；其它 Spring 包与任何 SDK 都不允许。
+- 需要 Caffeine 之类第三方库的缓存适配器属于 `infrastructure.integration.<name>`，并按 SDK 规则登记 allowlist。
+
+```java
+/** 示例配置适配器（占位名）：只把 @Value 读到的配置翻译成 app 端口类型，不含 SDK。 */
+@Component
+public class ExampleSettingsAdapter implements ExampleSettings {
+    private final int budget;
+
+    public ExampleSettingsAdapter(@Value("${example.budget:10}") int budget) {
+        this.budget = budget;
+    }
+
+    @Override
+    public int budget() {
+        return budget;
+    }
+}
+```
 
 ## adapter.<ctx>
 
@@ -205,8 +233,9 @@ public class ExampleWorkflow {
 ## start
 
 - 根包只有一个 `@SpringBootApplication` 入口；其余装配代码若需放 `start.<ctx>` 也只能依赖 kernel/adapter/infrastructure/start，不能直接 import app/domain。
-- `application.yaml` 保留 `mybatis.mapper-locations=classpath:mapper/*.xml`；schema/seed 位置在 `spring.sql.init`。
+- `application.yaml` 保留 `mybatis.mapper-locations=classpath:mapper/*.xml`；schema/seed 位置在 `spring.sql.init`；SQLite 数据源默认落 `./data/<artifactId>.db`，测试用 `application-test.yaml` 指向 `target/`。
 - `ArchitectureTest` 验证结构规则，`DocumentationTest` 验证文档、分类分离与注释，start 中的 `*FlowTest` 是跨层流程测试；不要在 start 里堆业务单测。
+- `web/` 前端由 `frontend-maven-plugin` 在 `start` 的 `generate-resources` 阶段构建到 `start/target/classes/static`；约定见 [frontend-workspace.md](frontend-workspace.md)。
 
 ## 测试怎么写
 
@@ -214,6 +243,7 @@ public class ExampleWorkflow {
 - 先写/补失败用例，再改生产代码；至少覆盖成功、边界和失败路径。测试名描述业务行为，不写 `test1`。
 - domain 测试测不变量与状态迁移；app 测试用 fake 仓储与事件收集器，不起容器；infrastructure 用 `@MybatisTest` 验证真实 XML/SQL；adapter 用 MockMvc 验证 HTTP 映射；start 的 `*FlowTest` 覆盖跨层事务/事件回滚。当前示例业务的测试清单见 [business/business-code-map.md](business/business-code-map.md)。
 - 不删除/弱化既有断言、不跳过失败测试、不改阈值。`./mvnw clean verify` 必须绿（含 JaCoCo/PITest/Enforcer/架构/文档）。
+- 需要外部服务的测试 MUST 打 `@Tag("needs-external")`，默认被 surefire 排除；本地运行用 `-Pexternal`，缺失环境变量时用 `ExternalRequired.assertEnvPresent(...)` 快速失败。模板不带空壳外部测试。
 - 质量门槛：kernel 行覆盖 ≥100%，domain/app ≥90%，infrastructure ≥85%，adapter ≥90%；domain/app 变异分数与测试覆盖 ≥90%。PITest 不覆盖 infrastructure/adapter/start，别因此省掉这些层的真实行为测试。
 
 ## 改动完成前（DoD）

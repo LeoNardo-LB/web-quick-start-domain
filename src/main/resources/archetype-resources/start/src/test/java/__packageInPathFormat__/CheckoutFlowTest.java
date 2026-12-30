@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -23,10 +24,11 @@ import ${package}.app.order.OrderAppService;
 import ${package}.app.order.OrderView;
 
 /**
- * Full-stack (HTTP -> Spring -> domain -> MyBatis/H2) coverage for the three
+ * Full-stack (HTTP -> Spring -> domain -> MyBatis/SQLite) coverage for the three
  * interaction templates: gateway availability, orchestration, and domain events.
  */
 @SpringBootTest
+@ActiveProfiles("test")
 class CheckoutFlowTest {
 
     private static final String CHECKOUT_BODY =

@@ -44,7 +44,8 @@ import org.w3c.dom.NodeList;
  * <p>Contexts are the first segment below each layer: {@code domain.<context>},
  * {@code app.<context>}, {@code infrastructure.<context>}. Cross-context application
  * coordination lives only in {@code app.workflow}; cross-context calls only in
- * {@code infrastructure.integration}; published facts only in {@code domain.<context>.event}.
+ * {@code infrastructure.integration}; plain {@code @Value} configuration adapters only in
+ * {@code infrastructure.config}; published facts only in {@code domain.<context>.event}.
  */
 class ArchitectureTest {
 
@@ -126,6 +127,26 @@ class ArchitectureTest {
     }
 
     @Test
+    void configClassesDependOnlyOnTheJdkKernelApplicationAndSpringConfiguration() {
+        // 逐类断言而不是 ArchUnit 规则：模板可以暂时没有任何 config 类，规则仍必须随时能失败。
+        List<String> allowed = List.of(
+                "java.", "javax.", "jdk.", BASE + ".kernel.", BASE + ".app.", BASE + ".infrastructure.config.",
+                "org.springframework.stereotype.", "org.springframework.beans.factory.annotation.",
+                "org.springframework.context.annotation.");
+        List<String> violations = new ArrayList<>();
+        for (JavaClass type : importedClasses().filter(candidate -> locate(candidate).role() == Role.CONFIG).toList()) {
+            for (Dependency dependency : type.getDirectDependenciesFromSelf()) {
+                String target = dependency.getTargetClass().getName();
+                if (allowed.stream().noneMatch(target::startsWith)) {
+                    violations.add(type.getName() + " -> " + target);
+                }
+            }
+        }
+        assertThat(violations).as("infrastructure.config may only depend on JDK, kernel, app and Spring config/@Value")
+                .isEmpty();
+    }
+
+    @Test
     void integrationAdaptersDependOnlyOnApplicationAndAllowlistedSdks() {
         classes().that(IS_INTEGRATION)
                 .should().onlyDependOnClassesThat().resideInAnyPackage(
@@ -169,6 +190,24 @@ class ArchitectureTest {
                 }
             }
         }).check(imported);
+    }
+
+    @Test
+    void everyApplicationContextHasADomainCounterpart() {
+        Set<String> domainContexts = importedClasses()
+                .filter(type -> locate(type).role() == Role.DOMAIN || locate(type).role() == Role.EVENT)
+                .map(type -> locate(type).context())
+                .collect(Collectors.toCollection(TreeSet::new));
+        List<String> orphans = importedClasses()
+                .filter(type -> locate(type).role() == Role.APP)
+                .map(type -> locate(type).context())
+                .filter(context -> !domainContexts.contains(context))
+                .distinct()
+                .sorted()
+                .toList();
+        assertThat(orphans)
+                .as("app.<context> needs a domain.<context> package; cross-context orchestration belongs in app.workflow.<name>")
+                .isEmpty();
     }
 
     @Test
@@ -291,8 +330,16 @@ class ArchitectureTest {
                 }
             };
 
+    private static final DescribedPredicate<JavaClass> IS_CONFIG =
+            new DescribedPredicate<>("configuration adapter class") {
+                @Override
+                public boolean test(JavaClass type) {
+                    return locate(type).role() == Role.CONFIG;
+                }
+            };
+
     private enum Role {
-        KERNEL, DOMAIN, EVENT, APP, WORKFLOW, INFRASTRUCTURE, INTEGRATION, ADAPTER, START, UNKNOWN
+        KERNEL, DOMAIN, EVENT, APP, WORKFLOW, INFRASTRUCTURE, INTEGRATION, CONFIG, ADAPTER, START, UNKNOWN
     }
 
     private record RoleLocation(Role role, String context) {
@@ -346,9 +393,13 @@ class ArchitectureTest {
                 if (parts.length < 2) {
                     yield new RoleLocation(Role.UNKNOWN, "");
                 }
-                yield parts[1].equals("integration")
-                        ? new RoleLocation(Role.INTEGRATION, parts.length >= 3 ? parts[2] : "")
-                        : new RoleLocation(Role.INFRASTRUCTURE, parts[1]);
+                if (parts[1].equals("integration")) {
+                    yield new RoleLocation(Role.INTEGRATION, parts.length >= 3 ? parts[2] : "");
+                }
+                if (parts[1].equals("config")) {
+                    yield new RoleLocation(Role.CONFIG, "");
+                }
+                yield new RoleLocation(Role.INFRASTRUCTURE, parts[1]);
             }
             case "adapter" -> new RoleLocation(Role.ADAPTER, "");
             case "start" -> new RoleLocation(Role.START, "");
@@ -383,6 +434,10 @@ class ArchitectureTest {
                     || target.role() == Role.APP
                     || target.role() == Role.WORKFLOW
                     || (target.role() == Role.INTEGRATION && sameContext);
+            case CONFIG -> target.role() == Role.KERNEL
+                    || target.role() == Role.APP
+                    || target.role() == Role.WORKFLOW
+                    || target.role() == Role.CONFIG;
             case ADAPTER -> target.role() == Role.KERNEL
                     || target.role() == Role.APP
                     || target.role() == Role.WORKFLOW

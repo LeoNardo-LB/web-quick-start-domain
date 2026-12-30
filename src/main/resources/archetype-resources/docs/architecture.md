@@ -16,10 +16,11 @@
 | `app.workflow.<name>` | 跨上下文编排；短事务 `*AppService` 或非事务 `*Workflow` | JDK、kernel、任意 app/event/workflow；**不能依赖任何 domain** |
 | `infrastructure.<ctx>` | 端口实现（MyBatis XML mapper） | JDK、kernel、同上下文 domain/app/infrastructure、Spring stereotype + MyBatis；禁止 JDBC/JPA |
 | `infrastructure.integration.<name>` | 调用方端口的 ACL / 第三方 SDK 适配 | JDK、kernel、任意 app、同包 helper、Spring stereotype、`org.springframework.beans.factory.annotation`（仅 `@Value` 配置注入）、`integration-sdk-allowlist.txt` 中的包；public 类必须实现 app 端口；**不能依赖 domain、MyBatis** |
+| `infrastructure.config.<name>` | 只读 `@Value` 配置适配器（无 SDK、无跨上下文调用） | JDK、kernel、任意 app、同包 helper、Spring stereotype、`org.springframework.beans.factory.annotation`（仅 `@Value`）、`org.springframework.context.annotation`；**不能依赖 domain、MyBatis、第三方 SDK** |
 | `adapter` | HTTP 入站、请求/响应、错误映射 | JDK、kernel、任意 app、adapter、Spring Web/HTTP/stereotype |
 | `start.<ctx>`（可选） | 额外装配 | JDK、kernel、adapter、infrastructure、start；不直接 import app/domain |
 
-`app.<ctx>` 与 `infrastructure.<ctx>` 的 `<ctx>` 必须相同才能互相引用；`app.workflow.*` 是唯一的 app 层跨上下文协调者，`infrastructure.integration.*` 是唯一的跨上下文同步适配层。
+`app.<ctx>` 与 `infrastructure.<ctx>` 的 `<ctx>` 必须相同才能互相引用；`app.workflow.*` 是唯一的 app 层跨上下文协调者，`infrastructure.integration.*` 是唯一的跨上下文同步适配层。`app.<ctx>` 必须有对应的 `domain.<ctx>`——纯端口/DTO 的技术能力包要么并入使用它的上下文，要么放进 `app.workflow.<name>`。
 
 ```mermaid
 flowchart TB
@@ -36,7 +37,7 @@ flowchart TB
 
 ## 规则清单
 
-`ArchitectureTest` 共 17 条；没有 `allowEmptyShould(true)`。
+`ArchitectureTest` 共 19 条；没有 `allowEmptyShould(true)`。
 
 | 规则 | 说明 |
 |---|---|
@@ -47,6 +48,7 @@ flowchart TB
 | `adapterDependsOnlyOnTheJdkKernelApplicationAdapterAndSpringWeb` | adapter 不能 import domain；Spring 仅 Web/HTTP/stereotype |
 | `infrastructureCoreDependsOnlyOnTheJdkAndDomainAndMyBatis` | 普通 infrastructure 只允许 Spring stereotype + MyBatis；禁止 JDBC/JPA |
 | `integrationAdaptersDependOnlyOnApplicationAndAllowlistedSdks` | integration 只允许 app、kernel、Spring stereotype/`@Value` 与 allowlist 中的第三方包；app/domain 包白名单仍禁止这些 SDK |
+| `configClassesDependOnlyOnTheJdkKernelApplicationAndSpringConfiguration` | `infrastructure.config` 只允许 app、kernel、Spring 配置注解与 `@Value`；不允许 SDK 与 domain |
 | `bootstrapClassDependsOnlyOnTheJdkSpringBootAndCompositionRoot` | 根包入口不能直接依赖 app/domain |
 | `applicationAndAdapterNeverDependOnInfrastructure` | 即使白名单调整，也不允许 app/adapter → infrastructure |
 | `dependenciesFollowTheLayerAndContextPolicy` | 核心规则：按角色/上下文逐条检查依赖；跨上下文、workflow 位置、integration 位置都在这里 |
@@ -54,6 +56,7 @@ flowchart TB
 | `rootPackageHasExactlyOneSpringBootEntryPoint` | 根包只能有一个类，且必须是 `@SpringBootApplication` |
 | `publishedEventContractsAreImmutablePublicRecords` | `domain.<ctx>.event` 中的类型必须是 public record；结合角色策略，字段不能带领域对象 |
 | `integrationAdaptersImplementAnApplicationPort` | `infrastructure.integration.*` 的 public 类必须实现一个 app 端口；同包非 public helper 可以存在 |
+| `everyApplicationContextHasADomainCounterpart` | 每个 `app.<ctx>` 必须存在 `domain.<ctx>`（含 event）；没有领域类型的包说明切错了，见包角色说明 |
 | `transactionsLiveOnlyOnPublicAppServiceMethodsThatNeedOne` | 无类级 `@Transactional`；只能在 `app` / `app.workflow` 的 public 实例方法上；public 的 `*AppService` 方法必须有；`*Workflow` 故意不叫 AppService，因而不开事务 |
 | `modulesHaveNoCycles` | Maven 模块（kernel/domain/app/infrastructure/adapter/start）无环 |
 | `contextGraphsHaveNoCycles` | domain、app、infrastructure 的上下文切片图无环 |
@@ -71,6 +74,12 @@ flowchart TB
 - integration 的 Spring 白名单只有 stereotype 和 `org.springframework.beans.factory.annotation`（`@Value` 配置注入）；其它 Spring 包（例如 `Environment`）仍会被拒绝。
 - public 的 integration 类必须实现 app 端口；同包非 public helper 可以复用 SDK 类型。app/domain 的白名单没有这些包，因此 SDK 类型不会越过应用端口。
 - 新增 SDK = POM 依赖 + allowlist 条目 + 端口/适配器 + 测试；不要放宽 app/domain 的导入白名单。
+
+## 配置适配器：只读、无 SDK
+
+- 不含第三方 SDK、只把 `@Value` 读到的配置翻译成调用方端口值的适配器放 `infrastructure.config.<name>`；它不允许 import domain、MyBatis 或任何 SDK。
+- 需要进程内缓存或任何第三方库的适配器仍属于 `infrastructure.integration.<name>`，并按 SDK 规则登记 allowlist。
+- `infrastructure.config` 允许的 Spring 包只有 stereotype、`org.springframework.beans.factory.annotation`（`@Value`）与 `org.springframework.context.annotation`（`@Configuration`/`@Bean`）；其它 Spring 包仍被拒绝。
 
 ## 导入完整性
 
@@ -94,7 +103,7 @@ ArchUnit 1.5.1 读 class 失败默认只有 WARN；精确集合断言把这个�
 - `app`：禁止 infrastructure/adapter/start。
 - `infrastructure`：禁止 adapter/start；允许 app 是为了实现调用方端口（Gateway）。
 - `adapter`：禁止 infrastructure/start；不直接声明 domain 依赖。
-- `start`：只声明 adapter / infrastructure / H2 / 测试依赖。
+- `start`：只声明 adapter / infrastructure / SQLite 驱动 / 测试依赖。
 
 ArchUnit 仍检查传递进入 classpath 的越权 import；Enforcer 只是把很多绕过提前到依赖解析阶段。
 
@@ -145,8 +154,8 @@ Spring 的代理仍要求外部调用（自调用不会经过代理）；静态�
 | start | 不设门槛（装配/测试层） | — |
 
 - 覆盖率报告在 `<module>/target/site/jacoco/`，PITest 报告在 `<module>/target/pit-reports/`。
-- PITest 只覆盖 domain/app 两个核心模块；infrastructure/adapter 由行覆盖和 H2/MockMvc 行为测试负责。
-- 数据库：`SchemaOwnershipTest` 在 H2 与 SQLite 上加载 `db/schema.sql`，用 JDBC `DatabaseMetaData` 读取表与已导入外键；表归属由 `db/table-owners.properties` 声明。同上下文外键允许，跨上下文外键失败；测试内还有跨/同上下文的样例外键验证检测器。当前示例业务的外键归属见 [business/business-code-map.md](business/business-code-map.md)。
+- PITest 只覆盖 domain/app 两个核心模块；infrastructure/adapter 由行覆盖和 SQLite/MockMvc 行为测试负责。
+- 数据库：`SchemaOwnershipTest` 在 SQLite 内存库上加载 `db/schema.sql`，用 JDBC `DatabaseMetaData` 读取表与已导入外键；表归属由 `db/table-owners.properties` 声明（引擎生成的影子表也要声明）。同上下文外键允许，跨上下文外键失败；测试内还有跨/同上下文的样例外键验证检测器。当前示例业务的外键归属见 [business/business-code-map.md](business/business-code-map.md)。
 - `-DskipTests`、`-Dmaven.test.skip`、`-Djacoco.skip`、`-Dpitest.skip` 等本地跳过参数不能作为提交理由；CI 必须使用不带这些参数的 `clean verify`。
 
 ## 已知边界
@@ -154,7 +163,7 @@ Spring 的代理仍要求外部调用（自调用不会经过代理）；静态�
 - 分支保护、required check、CODEOWNERS 不在仓库文件内；本地 `mvn verify` 只能算开发反馈。远端必须单独设置才能防止直接绕过。
 - PITest 没有覆盖 infrastructure/adapter/start；`start` 不设行覆盖门槛。
 - 数据库权限/归属是声明式配置：每张表必须在 `db/table-owners.properties` 中声明归属；新增表不声明会失败。它不是数据库权限隔离。
-- SQLite 只在 `SchemaOwnershipTest` 中验证 schema 兼容；运行时默认数据源仍是 H2，切 SQLite 需改驱动、`data.sql` 与配置并补运行测试。
+- SQLite 是唯一的数据库：运行时与测试都用它（`start/src/main/resources/application.yaml`、`start/src/test/resources/application-test.yaml`）。切换到其它数据库不属于骨架已验证的范围，必须补真实运行测试并同步文档。
 - JDK 版本域是 17–27（Spring Boot 4.2 的支持范围），Maven 最低 3.9；更旧环境不支持。
 - 这是一个 DDD-lite 骨架，不是通用 BPM/消息平台；跨进程一致性需要 integration event + outbox，需要另行设计和补规则。
 - `DocumentationTest` 只检查 Javadoc 是否存在，不判断注释是否有信息量；文档可达性与映射覆盖也不能证明业务描述准确。这些仍由代码审阅和业务评审负责。

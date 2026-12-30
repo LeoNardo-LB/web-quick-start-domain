@@ -1,12 +1,13 @@
 spring:
   application:
-    name: ${artifactId}
+    name: ${rootArtifactId}
   datasource:
-    # Zero-setup demo database. Point this at MySQL/PostgreSQL when you go to production.
-    url: jdbc:h2:mem:orders;DB_CLOSE_DELAY=-1
-    driver-class-name: org.h2.Driver
-    username: sa
-    password: ""
+    # 本地单文件 SQLite：运行时与测试是同一个库。路径相对进程工作目录，可用 SPRING_DATASOURCE_URL 覆盖。
+    url: jdbc:sqlite:./data/${rootArtifactId}.db?foreign_keys=on&busy_timeout=5000&journal_mode=WAL
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      # SQLite 写串行化；WAL 下多读并发，连接池保持小值。
+      maximum-pool-size: 4
   sql:
     init:
       mode: always

@@ -15,22 +15,19 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.UUID;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
 /**
- * Context boundaries at the database level: same-context foreign keys are allowed,
- * cross-context keys are rejected. Ownership is declared in db/table-owners.properties.
+ * 上下文边界在数据库层的检查（SQLite，与运行时同一个库）：同上下文外键允许、跨上下文外键被拒。
+ * 表归属声明在 db/table-owners.properties，虚拟表/影子表也必须声明。
  */
 class SchemaOwnershipTest {
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"h2", "sqlite"})
-    void productionSchemaUsesDeclaredOwnersAndKeepsForeignKeysInContext(String dialect) throws Exception {
-        try (Connection connection = open(dialect)) {
+    @Test
+    void productionSchemaUsesDeclaredOwnersAndKeepsForeignKeysInContext() throws Exception {
+        try (Connection connection = open()) {
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/schema.sql"));
             Map<String, String> owners = loadTableOwners();
 
@@ -43,10 +40,9 @@ class SchemaOwnershipTest {
         }
     }
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"h2", "sqlite"})
-    void crossContextForeignKeyIsRejected(String dialect) throws Exception {
-        try (Connection connection = open(dialect); Statement statement = connection.createStatement()) {
+    @Test
+    void crossContextForeignKeyIsRejected() throws Exception {
+        try (Connection connection = open(); Statement statement = connection.createStatement()) {
             statement.execute("CREATE TABLE order_orders (id INTEGER PRIMARY KEY)");
             statement.execute("CREATE TABLE inventory_stock (id INTEGER PRIMARY KEY, order_id INTEGER,"
                     + " CONSTRAINT fk_cross FOREIGN KEY (order_id) REFERENCES order_orders(id))");
@@ -58,10 +54,9 @@ class SchemaOwnershipTest {
         }
     }
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"h2", "sqlite"})
-    void sameContextForeignKeyIsAllowed(String dialect) throws Exception {
-        try (Connection connection = open(dialect); Statement statement = connection.createStatement()) {
+    @Test
+    void sameContextForeignKeyIsAllowed() throws Exception {
+        try (Connection connection = open(); Statement statement = connection.createStatement()) {
             statement.execute("CREATE TABLE inventory_stock (id INTEGER PRIMARY KEY)");
             statement.execute("CREATE TABLE inventory_reservation (id INTEGER PRIMARY KEY, stock_id INTEGER,"
                     + " CONSTRAINT fk_same FOREIGN KEY (stock_id) REFERENCES inventory_stock(id))");
@@ -72,12 +67,8 @@ class SchemaOwnershipTest {
         }
     }
 
-    private static Connection open(String dialect) throws SQLException {
-        if (dialect.equals("sqlite")) {
-            return DriverManager.getConnection("jdbc:sqlite::memory:");
-        }
-        return DriverManager.getConnection(
-                "jdbc:h2:mem:ownership-" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
+    private static Connection open() throws SQLException {
+        return DriverManager.getConnection("jdbc:sqlite::memory:");
     }
 
     private static Map<String, String> loadTableOwners() throws Exception {
@@ -98,7 +89,7 @@ class SchemaOwnershipTest {
     private static Set<String> tableNames(Connection connection) throws SQLException {
         DatabaseMetaData metadata = connection.getMetaData();
         Set<String> names = new TreeSet<>();
-        try (ResultSet tables = metadata.getTables(connection.getCatalog(), schema(connection), "%", new String[] {"TABLE"})) {
+        try (ResultSet tables = metadata.getTables(null, null, "%", new String[] {"TABLE"})) {
             while (tables.next()) {
                 String name = tables.getString("TABLE_NAME");
                 if (name != null && !name.toLowerCase(Locale.ROOT).startsWith("sqlite_")) {
@@ -114,7 +105,7 @@ class SchemaOwnershipTest {
         DatabaseMetaData metadata = connection.getMetaData();
         Set<String> violations = new TreeSet<>();
         for (String table : tableNames(connection)) {
-            try (ResultSet keys = metadata.getImportedKeys(connection.getCatalog(), schema(connection), table)) {
+            try (ResultSet keys = metadata.getImportedKeys(null, null, table)) {
                 while (keys.next()) {
                     String source = keys.getString("FKTABLE_NAME").toLowerCase(Locale.ROOT);
                     String target = keys.getString("PKTABLE_NAME").toLowerCase(Locale.ROOT);
@@ -129,12 +120,6 @@ class SchemaOwnershipTest {
             }
         }
         return violations;
-    }
-
-    private static String schema(Connection connection) throws SQLException {
-        return connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT).contains("sqlite")
-                ? null
-                : "PUBLIC";
     }
 
     private static Set<String> lowerCase(Set<String> names) {

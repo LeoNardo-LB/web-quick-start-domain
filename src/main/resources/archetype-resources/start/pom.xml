@@ -17,16 +17,59 @@
     <dependencies>
         <dependency><groupId>${groupId}</groupId><artifactId>adapter</artifactId></dependency>
         <dependency><groupId>${groupId}</groupId><artifactId>infrastructure</artifactId></dependency>
-        <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>org.xerial</groupId><artifactId>sqlite-jdbc</artifactId><scope>runtime</scope></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit-junit5</artifactId><scope>test</scope></dependency>
     </dependencies>
 
     <build>
         <plugins>
+            <!-- 构建期把 web/ 的 SPA 打进 jar 的 static/：Maven 自己下载 Node 与 pnpm，不要求 CI 预装 Node。 -->
+            <plugin>
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <version>1.15.1</version>
+                <configuration>
+                    <workingDirectory>${project.basedir}/../web</workingDirectory>
+                    <installDirectory>${project.basedir}/../web/node_modules/.frontend-maven</installDirectory>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>install-node-and-pnpm</id>
+                        <phase>generate-resources</phase>
+                        <goals><goal>install-node-and-pnpm</goal></goals>
+                        <configuration>
+                            <nodeVersion>v24.22.3</nodeVersion>
+                            <pnpmVersion>11.28.5</pnpmVersion>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>pnpm-install</id>
+                        <phase>generate-resources</phase>
+                        <goals><goal>pnpm</goal></goals>
+                        <configuration><arguments>install --frozen-lockfile</arguments></configuration>
+                    </execution>
+                    <execution>
+                        <id>pnpm-build</id>
+                        <phase>generate-resources</phase>
+                        <goals><goal>pnpm</goal></goals>
+                        <configuration><arguments>run build</arguments></configuration>
+                    </execution>
+                    <execution>
+                        <id>pnpm-test</id>
+                        <phase>generate-resources</phase>
+                        <goals><goal>pnpm</goal></goals>
+                        <configuration><arguments>run test</arguments></configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- spring-boot:run 默认在 start/ 下启动；切到项目根，与 java -jar 从根启动时的 ./data 路径一致。 -->
+                    <workingDirectory>${project.basedir}/..</workingDirectory>
+                </configuration>
             </plugin>
         </plugins>
     </build>

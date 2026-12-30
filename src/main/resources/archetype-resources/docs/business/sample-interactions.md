@@ -15,7 +15,7 @@ sequenceDiagram
     participant G as InventoryGateway (port)
     participant A as InventoryGatewayAdapter
     participant IS as InventoryAppService
-    participant DB as H2
+    participant DB as SQLite
 
     C->>CS: availability(sku, quantity)
     CS->>G: checkAvailability(sku, quantity)
@@ -54,7 +54,7 @@ sequenceDiagram
     participant OS as OrderAppService
     participant G as InventoryGateway
     participant IS as InventoryAppService
-    participant DB as H2
+    participant DB as SQLite
 
     C->>CS: checkout(command)
     Note over CS: @Transactional 从这里开始
@@ -72,7 +72,7 @@ sequenceDiagram
 代码路径：
 - `app/workflow/checkout/CheckoutAppService.checkout`：`@Transactional`，先 `OrderAppService.create`，再 `InventoryGateway.reserve`。
 - `app/inventory/InventoryAppService.reserve`：`stock.reserve(quantity)` + 新建 RESERVED 的 StockReservation + 保存两个聚合。
-- 同一个 H2 数据源 → 本地 ACID 事务；库存不足（`insufficientStockRollsBackTheWholeOrchestration`）时订单不会留下。
+- 同一个 SQLite 数据源 → 本地 ACID 事务；库存不足（`insufficientStockRollsBackTheWholeOrchestration`）时订单不会留下。
 
 为什么不是 Saga：单进程、单数据源，不需要补偿事务。若未来库存变远程服务，再把这段升级成 Saga（编排式，补偿 release/cancel），并加 outbox。
 
@@ -90,7 +90,7 @@ sequenceDiagram
     participant EV as Spring ApplicationEvent
     participant L as InventoryOrderEventListener
     participant IS as InventoryAppService
-    participant DB as H2
+    participant DB as SQLite
 
     C->>CS: pay(orderId)
     CS->>OS: pay(orderId)  [@Transactional]
@@ -135,7 +135,7 @@ sequenceDiagram
 - `cancelPublishesOrderCancelledAndListenerReleasesReservation`
 - `listenerFailureRollsBackOrderPayment`
 
-单元测试：`StockTest` / `StockReservationTest`（domain）；`InventoryAppServiceTest`（库存用例）；`OrderAppServiceTest`（事件只在该发时发）；`CheckoutAppServiceTest`（编排顺序/事件/availability）；`MyBatisInventoryRepositoryTest`（MyBatis + H2）；`CheckoutControllerTest`（HTTP 状态与 JSON）。
+单元测试：`StockTest` / `StockReservationTest`（domain）；`InventoryAppServiceTest`（库存用例）；`OrderAppServiceTest`（事件只在该发时发）；`CheckoutAppServiceTest`（编排顺序/事件/availability）；`MyBatisInventoryRepositoryTest`（MyBatis + SQLite）；`CheckoutControllerTest`（HTTP 状态与 JSON）。
 
 ## 参考
 

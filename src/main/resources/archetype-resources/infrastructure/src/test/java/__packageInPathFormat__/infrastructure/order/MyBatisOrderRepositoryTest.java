@@ -12,14 +12,20 @@ import ${package}.domain.order.OrderId;
 import ${package}.domain.order.OrderRepository;
 import ${package}.domain.order.OrderStatus;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.jdbc.Sql;
 
 @MybatisTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(MyBatisOrderRepository.class)
-@TestPropertySource(properties = "mybatis.mapper-locations=classpath:mapper/*.xml")
-@Sql(scripts = "classpath:db/schema.sql")
+@TestPropertySource(properties = {
+        "spring.datasource.url=jdbc:sqlite:target/${artifactId}-infra-test.db?foreign_keys=on&busy_timeout=5000&journal_mode=WAL",
+        "spring.datasource.driver-class-name=org.sqlite.JDBC",
+        "mybatis.mapper-locations=classpath:mapper/*.xml"
+})
+@Sql(scripts = {"classpath:db/schema.sql", "classpath:db/test-reset.sql"})
 class MyBatisOrderRepositoryTest {
 
     @Autowired
